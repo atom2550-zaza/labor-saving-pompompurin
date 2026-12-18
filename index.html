@@ -168,12 +168,185 @@
     50% { opacity: 1; transform: scale(1.1) rotate(25deg); }
   }
 
+  /* ---- sound control (top-right) ---- */
+  .sound-ctrl {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 4px;
+    background: var(--paper);
+    border: 3px solid var(--brown);
+    border-radius: 999px;
+    box-shadow: 0 3px 0 var(--caramel-dark);
+  }
+  .sound-ctrl .icon-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border-width: 2.5px;
+    background: var(--custard);
+    box-shadow: none;
+  }
+  .sound-ctrl .icon-btn:active { transform: translateY(1px); }
+  .sound-ctrl input[type="range"] {
+    width: 84px;
+    margin: 0;
+    accent-color: var(--caramel);
+    cursor: pointer;
+  }
+  .sound-ctrl.is-muted input[type="range"] { opacity: 0.45; }
+  .sound-ctrl.is-muted .waves { display: none; }
+  .sound-ctrl:not(.is-muted) .mute-x { display: none; }
+  /* keep the title clear of the sound control on narrow screens */
+  @media (max-width: 860px) {
+    body { padding-top: 58px; }
+  }
+
+  /* ---- start screen ---- */
+  .start-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background:
+      radial-gradient(circle at 50% 30%, rgba(255, 251, 233, 0.96) 0, rgba(255, 238, 186, 0.94) 70%);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    transition: opacity 0.35s ease, visibility 0.35s ease;
+  }
+  .start-screen.is-hidden { opacity: 0; visibility: hidden; }
+  .start-card {
+    width: min(100%, 520px);
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    background: var(--paper);
+    border: 4px solid var(--brown);
+    border-radius: 32px;
+    box-shadow: 0 10px 0 var(--caramel-dark);
+    padding: 26px 24px 30px;
+    text-align: center;
+  }
+  .start-art {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 4px;
+    height: 150px;
+  }
+  .start-art .start-char {
+    height: 150px;
+    width: auto;
+    transform-origin: 50% 100%;
+    animation: hop 1.2s ease-in-out infinite;
+  }
+  .start-art .start-pudding {
+    height: 78px;
+    width: auto;
+    animation: wobble 1.2s ease-in-out infinite;
+  }
+  @keyframes hop {
+    0%, 100% { transform: translateY(0) scale(1, 1); }
+    45% { transform: translateY(-10px) scale(0.98, 1.03); }
+    60% { transform: translateY(0) scale(1.04, 0.96); }
+  }
+  @keyframes wobble {
+    0%, 100% { transform: rotate(0deg); }
+    30% { transform: rotate(-4deg); }
+    60% { transform: rotate(3deg); }
+  }
+  .start-card h2 {
+    margin: 14px 0 6px;
+    font-size: clamp(1.4rem, 5vw, 1.9rem);
+  }
+  .start-card .start-lead { margin: 0 0 14px; opacity: 0.8; }
+  .start-steps {
+    list-style: none;
+    margin: 0 auto 22px;
+    padding: 0;
+    max-width: 380px;
+    text-align: left;
+    display: grid;
+    gap: 8px;
+  }
+  .start-steps li {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    background: #FFF3CC;
+    border-radius: 16px;
+    padding: 8px 12px;
+  }
+  .start-steps .step-num {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--custard);
+    border: 3px solid var(--brown);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+  .start-btn {
+    font-size: clamp(1.2rem, 4vw, 1.5rem);
+    padding: 14px 48px;
+    background: var(--custard);
+    box-shadow: 0 7px 0 var(--caramel-dark);
+  }
+  .start-btn:hover { background: #FFC444; }
+  .start-btn:active { transform: translateY(6px); box-shadow: 0 1px 0 var(--caramel-dark); }
+
   @media (prefers-reduced-motion: reduce) {
     .stage.done .star { animation: none; opacity: 1; }
+    .start-art .start-char, .start-art .start-pudding { animation: none; }
+    .start-screen { transition: none; }
   }
 </style>
 </head>
 <body>
+  <div class="sound-ctrl" id="soundCtrl" role="group" aria-label="เสียง">
+    <button id="muteBtn" class="icon-btn" type="button" aria-label="ปิดเสียง" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M3.5 9h4l5-4v14l-5-4h-4z" fill="currentColor"/>
+        <g class="waves" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/>
+          <path d="M18 7a7 7 0 0 1 0 10"/>
+        </g>
+        <g class="mute-x" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>
+        </g>
+      </svg>
+    </button>
+    <input id="volSlider" type="range" min="0" max="100" step="1" value="60" aria-label="ระดับเสียง">
+  </div>
+
+  <div class="start-screen" id="startScreen" role="dialog" aria-modal="true" aria-labelledby="startTitle">
+    <div class="start-card">
+      <div class="start-art" aria-hidden="true">
+        <img class="start-char" src="assets/pull/frame-7.png" alt="">
+        <img class="start-pudding" src="assets/pudding/pudding.png" alt="">
+      </div>
+      <h2 id="startTitle">พุดดิ้งหนักจังเลยน้า~</h2>
+      <p class="start-lead">มาช่วย pompom ยกพุดดิ้งด้วยรอกกันเถอะ!</p>
+      <ol class="start-steps">
+        <li><span class="step-num">1</span><span>กดปุ่ม "กดค้างเพื่อดึง" ค้างไว้ (หรือกด Space ค้าง)</span></li>
+        <li><span class="step-num">2</span><span>หนักไปดึงไม่ไหว? กด + เพิ่มจำนวนรอกเลย</span></li>
+        <li><span class="step-num">3</span><span>ลองเปลี่ยนขนาดพุดดิ้ง ดูว่าต้องใช้รอกกี่ตัว</span></li>
+      </ol>
+      <button id="startBtn" class="start-btn" type="button">เริ่มเลย!</button>
+    </div>
+  </div>
+
   <header>
     <h1>ช่วย pompom ยกพุดดิ้ง<span class="nowrap">หน่อยน้า~ <img class="title-pudding" src="assets/pudding/pudding.png" alt=""></span></h1>
     <p>กดปุ่มค้างไว้เป็นกำลังใจให้ดึงเชือก ถ้าหนักไปก็เพิ่มรอกให้ pompom หน่อยนะ</p>
@@ -226,8 +399,11 @@
             <line id="slingL" x1="0" y1="64"/>
             <line id="slingR" x1="0" y1="64"/>
           </g>
-          <rect id="puddingFallback" rx="18" fill="#FFD36E" stroke="#5C3A1E" stroke-width="3" style="display:none"/>
-          <image id="puddingImg" preserveAspectRatio="none"/>
+          <!-- jelly wobble: squash/stretch about the plate bottom (transform set by JS) -->
+          <g id="puddingJelly">
+            <rect id="puddingFallback" rx="18" fill="#FFD36E" stroke="#5C3A1E" stroke-width="3" style="display:none"/>
+            <image id="puddingImg" preserveAspectRatio="none"/>
+          </g>
           <!-- hook under the moving block -->
           <rect x="-6" y="36" width="12" height="16" rx="3" fill="#7A4A20" stroke="#5C3A1E" stroke-width="2"/>
           <circle cx="0" cy="58" r="7" fill="none" stroke="#5C3A1E" stroke-width="3.5"/>
@@ -378,6 +554,130 @@
 
   // Motion: the character always pulls rope at the same speed; the load rises rope/N
   const ROPE_MAX = 300, ROPE_ACCEL = 800, ROPE_DECEL = 2200, LOWER_SPEED = 220;
+  // Let go mid-way -> the pudding slides back down, slowly at first
+  const SLIP_ACCEL = 150, SLIP_MAX = 95;
+  // Jelly wobble spring (squash/stretch amount; + = taller)
+  const JELLY_K = 220, JELLY_D = 6, JELLY_KICK = 0.045, JELLY_MAX = 0.18;
+  // One pulley "tick" sound per this much rope travel
+  const TICK_EVERY = 24;
+
+  /* ---------- sound (synthesised with Web Audio, no files) ---------- */
+  const Sound = (() => {
+    const KEY = 'pulley-demo-sound';
+    let volume = 0.6;
+    let muted = false;
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (saved && typeof saved.volume === 'number') {
+        volume = Math.min(1, Math.max(0, saved.volume));
+        muted = Boolean(saved.muted);
+      }
+    } catch (_) { /* storage unavailable: use defaults */ }
+
+    let ctx = null, master = null, noiseBuf = null;
+    const save = () => {
+      try { localStorage.setItem(KEY, JSON.stringify({ volume, muted })); } catch (_) { /* ignore */ }
+    };
+    const level = () => (muted ? 0 : volume * volume); // perceptual-ish curve
+    const apply = () => { if (master) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.02); };
+
+    // Must be called from a user gesture the first time (browser autoplay rules)
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try { ctx = new AC(); } catch (_) { return null; }
+        master = ctx.createGain();
+        master.gain.value = level();
+        master.connect(ctx.destination);
+        noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.5), ctx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    }
+    const ready = () => ctx !== null && ctx.state === 'running' && level() > 0;
+
+    function envelope(g, t, peak, attack, decay) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+    }
+    function tone(type, f0, f1, t, dur, peak) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t);
+      if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      envelope(g, t, peak, 0.005, dur);
+      o.connect(g).connect(master);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    }
+    function noise(t, dur, peak, filterType, freq, q = 1) {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const f = ctx.createBiquadFilter();
+      f.type = filterType;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      const g = ctx.createGain();
+      envelope(g, t, peak, 0.003, dur);
+      src.connect(f).connect(g).connect(master);
+      src.start(t, Math.random() * 0.3);
+      src.stop(t + dur + 0.05);
+    }
+
+    return {
+      ensure,
+      get volume() { return volume; },
+      get muted() { return muted; },
+      setVolume(v) {
+        volume = Math.min(1, Math.max(0, v));
+        if (volume > 0) muted = false;
+        apply();
+        save();
+      },
+      toggleMute() {
+        muted = !muted;
+        if (!muted && volume === 0) volume = 0.5;
+        apply();
+        save();
+      },
+      tick() { // pulley click as rope runs
+        if (!ready()) return;
+        const t = ctx.currentTime;
+        noise(t, 0.035, 0.16, 'bandpass', 1500 + Math.random() * 700, 4);
+        tone('sine', 540, 400, t, 0.04, 0.05);
+      },
+      effort() { // "hup!" when it is too heavy
+        if (!ready()) return;
+        const t = ctx.currentTime;
+        const p = 0.9 + Math.random() * 0.2;
+        tone('triangle', 240 * p, 150 * p, t, 0.17, 0.32);
+        tone('sine', 120 * p, 80 * p, t, 0.17, 0.18);
+      },
+      chime() { // reached the top
+        if (!ready()) return;
+        const t = ctx.currentTime;
+        [1046.5, 1318.5, 1568, 2093].forEach((f, i) => {
+          tone('sine', f, f, t + i * 0.09, 0.5, 0.2);
+          tone('triangle', f * 2, f * 2, t + i * 0.09, 0.22, 0.03);
+        });
+      },
+      thud() { // landed on the floor
+        if (!ready()) return;
+        const t = ctx.currentTime;
+        tone('sine', 120, 50, t, 0.22, 0.45);
+        noise(t, 0.08, 0.12, 'lowpass', 500);
+      },
+      pop() { // UI buttons
+        if (!ready()) return;
+        tone('sine', 520, 880, ctx.currentTime, 0.07, 0.16);
+      },
+    };
+  })();
 
   const $ = (id) => document.getElementById(id);
   const el = {
@@ -414,6 +714,10 @@
     sizeLabel: $('sizeLabel'),
     puddingImg: $('puddingImg'),
     puddingFallback: $('puddingFallback'),
+    puddingJelly: $('puddingJelly'),
+    soundCtrl: $('soundCtrl'),
+    muteBtn: $('muteBtn'),
+    volSlider: $('volSlider'),
     slingL: $('slingL'),
     slingR: $('slingR'),
     stars: [...document.querySelectorAll('#stars .star')],
@@ -509,6 +813,7 @@
   const rig = {
     n: 0, X0: 0, anchorTop: true, pulleys: [], xc: 390, ropeTotal: 0, bowS: 0,
     loadW: 200, byLow: 545, travel: 345,
+    rimX: 94, rimY: 170, loadBottom: 206,   // pudding geometry in load-local coords (for the jelly wobble)
   };
 
   // Rope from the anchor, around every sheave, to the hand. Returns SVG path + exact length.
@@ -588,6 +893,13 @@
     pileLen: PILE.start,
     hintUntil: 0,
     sizeIdx: CONFIG.pudding.start,
+    slipV: 0,          // downward speed while sliding back after letting go
+    prevLift: 0,
+    prevLoadV: 0,
+    jellyX: 0,         // squash/stretch amount
+    jellyV: 0,
+    ropeAcc: 0,        // rope travel since the last tick sound
+    effortTimer: 0,
   };
 
   // Size the pudding for the current size level; returns how far below the sheaves the plate bottom sits
@@ -610,7 +922,10 @@
     });
     el.sizeLabel.textContent = size.label;
     rig.loadW = W;
-    return LOAD_TOP + pd.bottomV * H;
+    rig.rimX = W * (0.5 - pd.rim.u);
+    rig.rimY = rimY;
+    rig.loadBottom = LOAD_TOP + pd.bottomV * H;
+    return rig.loadBottom;
   }
 
   // (Re)build the pulley rig for n sheaves: blocks, beam, sheaves, load, rope bookkeeping
@@ -701,6 +1016,7 @@
       stopHold();
       el.holdBtn.disabled = true;
       el.holdBtn.textContent = 'ขึ้นสุดแล้ว!';
+      Sound.chime();
     }
   }
   // Any rig change starts over with the pudding on the floor
@@ -709,6 +1025,12 @@
     state.lift = 0;
     state.ropeV = 0;
     state.hintUntil = 0;
+    state.slipV = 0;
+    state.prevLift = 0;      // no wobble / landing sound from the jump back to the floor
+    state.prevLoadV = 0;
+    state.jellyX = 0;
+    state.jellyV = 0;
+    state.ropeAcc = 0;
     setDone(false);
     setHoldReady();
     buildRig(n);
@@ -725,10 +1047,27 @@
     restartWith(rig.n);
   }
 
+  /* ---------- start screen ---------- */
+  const startScreen = $('startScreen');
+  const startBtn = $('startBtn');
+  let started = false;
+  startBtn.addEventListener('click', () => {
+    if (started) return;
+    started = true;
+    Sound.ensure();
+    Sound.pop();
+    startScreen.classList.add('is-hidden');
+    startScreen.setAttribute('aria-hidden', 'true');
+    el.holdBtn.focus({ preventScroll: true });
+  });
+  startBtn.focus({ preventScroll: true });
+
   /* ---------- input ---------- */
   function startHold() {
-    if (state.done || state.lowering) return;
+    if (!started || state.done || state.lowering) return;
+    Sound.ensure();
     state.holding = true;
+    state.effortTimer = 0;
     el.holdBtn.classList.add('is-holding');
   }
   function stopHold() {
@@ -751,21 +1090,45 @@
   el.holdBtn.addEventListener('keyup', (e) => { if (e.key === 'Enter') stopHold(); });
 
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'Space') return;
+    // before starting, let Space activate the focused start button normally
+    if (e.code !== 'Space' || !started) return;
     e.preventDefault();
     if (!e.repeat) startHold();
   });
   window.addEventListener('keyup', (e) => {
-    if (e.code !== 'Space') return;
+    if (e.code !== 'Space' || !started) return;
     e.preventDefault();
     stopHold();
   });
   window.addEventListener('blur', stopHold);
 
-  el.minusBtn.addEventListener('click', () => setPulleys(rig.n - 1));
-  el.plusBtn.addEventListener('click', () => setPulleys(rig.n + 1));
-  el.sizeMinusBtn.addEventListener('click', () => setPuddingSize(state.sizeIdx - 1));
-  el.sizePlusBtn.addEventListener('click', () => setPuddingSize(state.sizeIdx + 1));
+  const withPop = (fn) => () => { Sound.ensure(); Sound.pop(); fn(); };
+  el.minusBtn.addEventListener('click', withPop(() => setPulleys(rig.n - 1)));
+  el.plusBtn.addEventListener('click', withPop(() => setPulleys(rig.n + 1)));
+  el.sizeMinusBtn.addEventListener('click', withPop(() => setPuddingSize(state.sizeIdx - 1)));
+  el.sizePlusBtn.addEventListener('click', withPop(() => setPuddingSize(state.sizeIdx + 1)));
+
+  /* ---------- sound control ---------- */
+  function syncSoundUI() {
+    const off = Sound.muted || Sound.volume === 0;
+    el.volSlider.value = String(Math.round(Sound.volume * 100));
+    el.soundCtrl.classList.toggle('is-muted', off);
+    el.muteBtn.setAttribute('aria-pressed', String(off));
+    el.muteBtn.setAttribute('aria-label', off ? 'เปิดเสียง' : 'ปิดเสียง');
+  }
+  el.volSlider.addEventListener('input', () => {
+    Sound.ensure();
+    Sound.setVolume(Number(el.volSlider.value) / 100);
+    syncSoundUI();
+  });
+  el.volSlider.addEventListener('change', () => Sound.pop()); // preview the new level
+  el.muteBtn.addEventListener('click', () => {
+    Sound.ensure();
+    Sound.toggleMute();
+    syncSoundUI();
+    Sound.pop();
+  });
+  syncSoundUI();
 
   el.resetBtn.addEventListener('click', () => {
     if (state.lift <= 0 || state.lowering) return;
@@ -802,9 +1165,26 @@
         updateCounterButtons();
       }
     } else {
-      if (state.holding && !state.done && !heavy) state.ropeV = Math.min(ROPE_MAX, state.ropeV + ROPE_ACCEL * dt);
-      else state.ropeV = Math.max(0, state.ropeV - ROPE_DECEL * dt);
-      state.lift += (state.ropeV / rig.n) * dt;
+      const canPull = state.holding && !state.done && !heavy;
+      if (canPull) {
+        state.slipV = 0; // grabbing the rope stops any sliding
+        state.ropeV = Math.min(ROPE_MAX, state.ropeV + ROPE_ACCEL * dt);
+      } else {
+        state.ropeV = Math.max(0, state.ropeV - ROPE_DECEL * dt);
+      }
+      let dLift = (state.ropeV / rig.n) * dt;
+      // let go mid-way: the pudding slides back down (it stays put once it reached the top)
+      if (!state.holding && !state.done && state.ropeV === 0 && state.lift > 0) {
+        state.slipV = Math.min(SLIP_MAX, state.slipV + SLIP_ACCEL * dt);
+        dLift -= state.slipV * dt;
+      } else if (!state.holding) {
+        state.slipV = 0;
+      }
+      state.lift += dLift;
+      if (state.lift <= 0) {
+        state.lift = 0;
+        state.slipV = 0;
+      }
       if (state.lift >= rig.travel) {
         state.lift = rig.travel;
         state.ropeV = 0;
@@ -812,6 +1192,33 @@
       }
     }
     el.resetBtn.disabled = state.lowering || state.lift <= 0;
+    const slipping = state.slipV > 1;
+
+    // jelly wobble: velocity changes kick a damped spring (speeding up -> squash, stopping -> stretch)
+    if (dt > 0) {
+      const loadV = (state.lift - state.prevLift) / dt;
+      const dv = loadV - state.prevLoadV;
+      state.jellyV += -dv * JELLY_KICK;
+      state.jellyV += (-JELLY_K * state.jellyX - JELLY_D * state.jellyV) * dt;
+      state.jellyX = Math.max(-JELLY_MAX, Math.min(JELLY_MAX, state.jellyX + state.jellyV * dt));
+      // sounds driven by the motion
+      if (state.prevLift > 0.5 && state.lift === 0 && state.prevLoadV < -30) Sound.thud();
+      state.ropeAcc += Math.abs(state.lift - state.prevLift) * rig.n;
+      let ticks = 0;
+      while (state.ropeAcc >= TICK_EVERY) {
+        state.ropeAcc -= TICK_EVERY;
+        if (ticks++ < 2) Sound.tick();
+      }
+      state.prevLift = state.lift;
+      state.prevLoadV = loadV;
+    }
+    if (state.straining) {
+      state.effortTimer -= dt;
+      if (state.effortTimer <= 0) {
+        Sound.effort();
+        state.effortTimer = 0.42;
+      }
+    }
 
     // character pose
     const pulling = state.ropeV > 1 || (state.holding && !state.done && !heavy);
@@ -861,6 +1268,18 @@
     const jiggle = state.straining ? 1.5 + 1.5 * Math.sin(state.t * 30) : 0;
     const by = rig.byLow - state.lift - jiggle;
     el.moveGroup.setAttribute('transform', `translate(0 ${by.toFixed(2)})`);
+    // jelly squash/stretch about the plate bottom; keep the slings on the plate rim
+    const jsx = 1 - 0.6 * state.jellyX, jsy = 1 + state.jellyX;
+    const pivotY = rig.loadBottom;
+    el.puddingJelly.setAttribute(
+      'transform',
+      `translate(0 ${pivotY.toFixed(2)}) scale(${jsx.toFixed(4)} ${jsy.toFixed(4)}) translate(0 ${(-pivotY).toFixed(2)})`
+    );
+    const rimY = pivotY + (rig.rimY - pivotY) * jsy;
+    el.slingL.setAttribute('x2', (-rig.rimX * jsx).toFixed(1));
+    el.slingR.setAttribute('x2', (rig.rimX * jsx).toFixed(1));
+    el.slingL.setAttribute('y2', rimY.toFixed(1));
+    el.slingR.setAttribute('y2', rimY.toFixed(1));
     if (!rig.anchorTop) el.anchorEye.setAttribute('cy', by.toFixed(2));
 
     // sheave i turns by i * lift / R (top: clockwise, bottom: counter-clockwise)
@@ -904,6 +1323,9 @@
       el.bubble.setAttribute('opacity', '1');
     } else if (state.straining) {
       el.bubbleText.textContent = 'หนักไปอะ!';
+      el.bubble.setAttribute('opacity', '1');
+    } else if (slipping) {
+      el.bubbleText.textContent = 'อ๊ะ! ไหลลง~';
       el.bubble.setAttribute('opacity', '1');
     } else {
       el.bubbleText.textContent = 'ฮึบ! ฮึบ!';
