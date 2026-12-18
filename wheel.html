@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pompom วิ่งบนล้อ</title>
+<link rel="icon" type="image/png" href="assets/pudding/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+  .stage, .hud {
+    width: min(100%, 1000px, max(360px, calc((100vh - 340px) * 1.4286)));
+  }
+
+  /* ---- HUD: time + distance progress ---- */
+  .hud {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .hud-pill {
+    flex: none;
+    padding: 6px 14px;
+    background: var(--paper);
+    border: 3px solid var(--brown);
+    border-radius: 999px;
+    box-shadow: 0 3px 0 var(--caramel-dark);
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+  .hud-pill strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .progress {
+    position: relative;
+    flex: 1;
+    height: 22px;
+    margin: 0 18px 0 6px;
+    background: var(--paper);
+    border: 3px solid var(--brown);
+    border-radius: 999px;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0;
+    background: var(--custard);
+    border-radius: 999px;
+  }
+  .progress-runner {
+    position: absolute;
+    top: -16px;
+    left: 0;
+    height: 40px;
+    width: auto;
+    transform: translateX(-50%);
+  }
+  .progress-goal {
+    position: absolute;
+    top: -10px;
+    right: -22px;
+    height: 32px;
+    width: auto;
+  }
+
+  /* ---- gear picker ---- */
+  .gear-picker {
+    display: flex;
+    gap: 6px;
+    padding: 6px;
+    background: var(--paper);
+    border: 4px solid var(--brown);
+    border-radius: 999px;
+    box-shadow: 0 5px 0 var(--caramel-dark);
+  }
+  .gear-opt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px 6px 8px;
+    font-size: 1rem;
+    background: transparent;
+    border-width: 3px;
+    border-color: transparent;
+  }
+  .gear-opt svg { display: block; }
+  .gear-opt[aria-checked="true"] {
+    background: var(--custard);
+    border-color: var(--brown);
+  }
+  .gear-opt:disabled { opacity: 0.45; cursor: default; }
+
+  /* ---- game over: the fail picture spins and grows to fill the screen ---- */
+  .fail-fx {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .fail-fx[hidden] { display: none; }
+  .fail-fx .fail-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 50% 45%, #FFF6DA 0, #FFE7A3 75%);
+    opacity: 0;
+  }
+  .fail-fx img {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    /* final size: as big as fits on screen */
+    width: min(100vw, calc(100vh * 1.015));
+    height: auto;
+    margin: 0;
+    translate: -50% -50%;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+
+  /* ---- result dialog ---- */
+  .result {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(255, 238, 186, 0.82);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+  .result[hidden] { display: none; }
+  .result-card {
+    width: min(100%, 440px);
+    background: var(--paper);
+    border: 4px solid var(--brown);
+    border-radius: 32px;
+    box-shadow: 0 10px 0 var(--caramel-dark);
+    padding: 22px 22px 26px;
+    text-align: center;
+    animation: pop-in 0.3s ease-out;
+  }
+  .result-card img { height: 120px; width: auto; }
+  .result-card h2 { margin: 8px 0 4px; font-size: clamp(1.4rem, 5vw, 1.8rem); }
+  .result-card p { margin: 6px 0 0; opacity: 0.85; }
+  .result-stars { display: flex; justify-content: center; gap: 6px; margin: 6px 0; }
+  .result-stars svg path { fill: #EADFC6; stroke: var(--brown); stroke-width: 2.5; stroke-linejoin: round; }
+  .result-stars svg.on path { fill: #FFC444; }
+  .result-actions {
+    margin-top: 18px;
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .link-btn {
+    display: inline-block;
+    padding: 10px 22px;
+    font-weight: 700;
+    color: var(--brown);
+    text-decoration: none;
+    background: var(--paper);
+    border: 4px solid var(--brown);
+    border-radius: 999px;
+    box-shadow: 0 5px 0 var(--caramel-dark);
+  }
+  @keyframes pop-in {
+    from { transform: scale(0.85); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .result-card { animation: none; }
+  }
+  @media (max-width: 560px) {
+    .hud { flex-wrap: wrap; }
+    .progress { order: 3; flex-basis: 100%; margin: 14px 22px 4px 6px; }
+  }
+</style>
+</head>
+<body class="has-corner-ui">
+  <a class="back-btn" href="index.html" aria-label="กลับหน้าหลัก">← หน้าหลัก</a>
+  <div class="sound-ctrl" id="soundCtrl" role="group" aria-label="เสียง">
+    <button id="muteBtn" class="icon-btn" type="button" aria-label="ปิดเสียง" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M3.5 9h4l5-4v14l-5-4h-4z" fill="currentColor"/>
+        <g class="waves" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/>
+          <path d="M18 7a7 7 0 0 1 0 10"/>
+        </g>
+        <g class="mute-x" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>
+        </g>
+      </svg>
+    </button>
+    <input id="volSlider" type="range" min="0" max="100" step="1" value="60" aria-label="ระดับเสียง">
+  </div>
+
+  <header>
+    <h1>พา pompom วิ่งไปหาพุดดิ้ง<span class="nowrap">กัน~ <img class="title-pudding" src="assets/pudding/pudding.png" alt=""></span></h1>
+    <p>เลือกเฟือง กดค้างให้ล้อหมุน แต่อย่าให้เร็วเกินนะ pompom จะตามไม่ทัน!</p>
+  </header>
+
+  <div class="hud">
+    <div class="hud-pill">เวลา <strong id="timeText">0.0</strong> วิ</div>
+    <div class="progress" role="progressbar" aria-label="ระยะทาง" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress">
+      <div class="progress-fill" id="progFill"></div>
+      <img class="progress-runner" id="progRunner" src="assets/run/frame-0.png" alt="">
+      <img class="progress-goal" src="assets/pudding/pudding.png" alt="">
+    </div>
+    <div class="hud-pill"><strong id="distText">0.0</strong> / <span id="goalText">50</span> ม.</div>
+  </div>
+
+  <main class="stage" id="stage">
+    <svg id="scene" viewBox="0 0 1000 700" role="img" aria-labelledby="sceneTitle">
+      <title id="sceneTitle">pompom วิ่งอยู่ในล้อที่หมุนด้วยเฟือง</title>
+      <defs>
+        <pattern id="dots" width="44" height="44" patternUnits="userSpaceOnUse">
+          <circle cx="11" cy="11" r="4" fill="#FFE8A6"/>
+          <circle cx="33" cy="33" r="4" fill="#FFE8A6"/>
+        </pattern>
+      </defs>
+
+      <!-- wall + floor -->
+      <rect width="1000" height="700" fill="#FFF7DD"/>
+      <rect width="1000" height="640" fill="url(#dots)"/>
+      <rect y="640" width="1000" height="60" fill="#E8B46E"/>
+      <line x1="0" y1="640" x2="1000" y2="640" stroke="#5C3A1E" stroke-width="4"/>
+      <g stroke="#C98D4A" stroke-width="3" stroke-linecap="round">
+        <line x1="60" y1="660" x2="140" y2="660"/>
+        <line x1="560" y1="672" x2="650" y2="672"/>
+        <line x1="840" y1="662" x2="930" y2="662"/>
+      </g>
+
+      <!-- wheel stand (behind the wheel) -->
+      <g stroke-linecap="round">
+        <line x1="350" y1="330" x2="250" y2="628" stroke="#5C3A1E" stroke-width="16"/>
+        <line x1="350" y1="330" x2="450" y2="628" stroke="#5C3A1E" stroke-width="16"/>
+        <line x1="350" y1="330" x2="250" y2="628" stroke="#C27B37" stroke-width="9"/>
+        <line x1="350" y1="330" x2="450" y2="628" stroke="#C27B37" stroke-width="9"/>
+      </g>
+      <rect x="215" y="624" width="270" height="16" rx="8" fill="#C27B37" stroke="#5C3A1E" stroke-width="3"/>
+
+      <!-- running wheel (rotated by JS) -->
+      <g id="wheelSpin"></g>
+
+      <!-- pompom running inside the wheel -->
+      <g id="runner"></g>
+
+      <!-- gear train -->
+      <g id="bracket" stroke-linecap="round">
+        <line id="bracketOuter" stroke="#5C3A1E" stroke-width="18"/>
+        <line id="bracketInner" stroke="#C27B37" stroke-width="11"/>
+      </g>
+      <g id="wheelGear"></g>
+      <g id="driveGear"></g>
+
+      <!-- goal pudding -->
+      <image href="assets/pudding/pudding.png" x="745" y="530" width="165" height="108"/>
+
+      <!-- speed gauge -->
+      <g id="gauge"></g>
+
+      <!-- speech bubble -->
+      <g id="bubble" opacity="0">
+        <rect id="bubbleBox" x="-66" y="-26" width="132" height="44" rx="20" fill="#FFFDF5" stroke="#5C3A1E" stroke-width="3"/>
+        <path d="M-18 16 L-30 34 L-4 17" fill="#FFFDF5" stroke="#5C3A1E" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="-21" y="12" width="20" height="6" fill="#FFFDF5"/>
+        <text id="bubbleText" y="5" text-anchor="middle" font-family="Mali, sans-serif" font-size="19" font-weight="700" fill="#5C3A1E"></text>
+      </g>
+    </svg>
+  </main>
+
+  <div class="controls">
+    <div class="gear-picker" role="radiogroup" aria-label="เลือกเฟืองขับ" id="gearPicker"></div>
+    <button id="holdBtn" class="hold-btn" type="button" aria-label="กดค้างเพื่อหมุนเฟือง">กดค้างเพื่อหมุนเฟือง</button>
+    <button id="resetBtn" class="reset-btn" type="button">เริ่มใหม่</button>
+  </div>
+  <p class="status" id="status" aria-live="polite"></p>
+  <p class="hint">หรือกด <kbd>Space</kbd> ค้างไว้ก็ได้ · เฟืองใหญ่ทำให้ล้อหมุนเร็วขึ้น แต่ก็เร็วเกินง่ายขึ้นด้วยนะ</p>
+
+  <div class="fail-fx" id="failFx" hidden aria-hidden="true">
+    <div class="fail-bg" id="failBg"></div>
+    <img id="failImg" src="assets/fail/fail.png" alt="">
+  </div>
+
+  <div class="result" id="result" hidden role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="result-card">
+      <img id="resultImg" src="assets/run/frame-0.png" alt="">
+      <h2 id="resultTitle"></h2>
+      <div class="result-stars" id="resultStars"></div>
+      <p id="resultText"></p>
+      <div class="result-actions">
+        <button id="retryBtn" class="hold-btn" type="button">เล่นอีกครั้ง</button>
+        <a class="link-btn" href="index.html">กลับหน้าหลัก</a>
+      </div>
+    </div>
+  </div>
+
+<script src="sound.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  /* ===================== ปรับแต่งตรงนี้ ===================== */
+  const CONFIG = {
+    // เฟืองขับ 3 ขนาด: r = รัศมี (px), teeth = จำนวนฟัน, accel = ความเร่งเชิงมุมของเฟืองเอง (rad/s²)
+    // เฟืองเล็กเร่งเร็วสุด แต่ทุกตัวมีความเร็วเชิงมุมสูงสุดเท่ากัน (omegaMax)
+    gears: [
+      { label: 'เล็ก', r: 36,  teeth: 9,  accel: 1.2 },
+      { label: 'กลาง', r: 72,  teeth: 18, accel: 0.75 },
+      { label: 'ใหญ่', r: 108, teeth: 27, accel: 0.6 },
+    ],
+    startGear: 0,
+    wheelGear: { r: 36, teeth: 9 },      // เฟืองที่ติดกับล้อ = ขนาดเท่าเฟืองเล็กสุด
+    omegaMax: 2.0,                       // rad/s ของเฟืองขับ (เท่ากันทุกขนาด)
+    damping: { k: 0.55, c: 0.25 },       // ปล่อยปุ่ม: dω/dt = -(k·ω + c)
+    limit: 3.8,                          // ล้อเร็วเกินนี้ (rad/s) = game over
+    warnFrac: 0.75,                      // เตือนเมื่อเกิน 75% ของ limit
+    wheelRadiusM: 0.6,                   // รัศมีล้อ (ม.) ใช้คิดระยะทาง
+    goal: 50,                            // ระยะเป้าหมาย (ม.)
+    stars: [33, 39],                     // ≤33 วิ = 3 ดาว, ≤39 วิ = 2 ดาว, ถึงเส้นชัย = 1 ดาว
+    runFrames: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `assets/run/frame-${i}.png`),
+    runFeetV: 0.93,                      // ตำแหน่งเท้าในรูป (สัดส่วนจากบน)
+    // ตอนล้อไม่หมุน: ท่ายืน (aspect = กว้าง/สูง, feetV = ตำแหน่งเท้า)
+    idle: { src: 'assets/idle/idle.png', height: 150, aspect: 0.918, feetV: 0.99 },
+    // game over: รูปนี้หมุนพร้อมขยายจนเต็มจอ
+    fail: { spins: 2, duration: 1400 },  // จำนวนรอบที่หมุน, ระยะเวลา (ms)
+  };
+  /* ========================================================== */
+
+  const Sound = window.PompomSound;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const TAU = Math.PI * 2;
+  const W = { x: 350, y: 330 };      // wheel centre
+  const R_RIM = 215, R_INNER = 203;  // wheel rim / running surface
+  const GEAR_DIR = (-38 * Math.PI) / 180; // direction from the wheel axle to the driving gear
+  const RS = CONFIG.wheelGear.r;
+  const GAUGE = { x: 820, y: 290, r: 110, max: 6.4 };
+  const RUNNER = { w: 170, h: 170 * 360 / 418 };
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    wheelSpin: $('wheelSpin'),
+    runner: $('runner'),
+    wheelGear: $('wheelGear'),
+    driveGear: $('driveGear'),
+    bracketOuter: $('bracketOuter'),
+    bracketInner: $('bracketInner'),
+    gauge: $('gauge'),
+    bubble: $('bubble'),
+    bubbleBox: $('bubbleBox'),
+    bubbleText: $('bubbleText'),
+    gearPicker: $('gearPicker'),
+    holdBtn: $('holdBtn'),
+    resetBtn: $('resetBtn'),
+    status: $('status'),
+    timeText: $('timeText'),
+    distText: $('distText'),
+    goalText: $('goalText'),
+    progress: $('progress'),
+    progFill: $('progFill'),
+    progRunner: $('progRunner'),
+    failFx: $('failFx'),
+    failBg: $('failBg'),
+    failImg: $('failImg'),
+    result: $('result'),
+    resultImg: $('resultImg'),
+    resultTitle: $('resultTitle'),
+    resultStars: $('resultStars'),
+    resultText: $('resultText'),
+    retryBtn: $('retryBtn'),
+  };
+  const svg = (tag, attrs = {}, parent = null) => {
+    const n = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+  const polar = (cx, cy, r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+
+  /* ---------- build the scene ---------- */
+  // gear outline: teeth centred at angle 0, 2π/n, ... (gaps half a pitch later)
+  function gearPath(r, n, h = 7) {
+    const p = TAU / n;
+    let d = '';
+    for (let i = 0; i < n; i++) {
+      const a = i * p;
+      const pts = [[r - h, a - 0.5 * p], [r - h, a - 0.26 * p], [r + h, a - 0.14 * p],
+                   [r + h, a + 0.14 * p], [r - h, a + 0.26 * p]];
+      pts.forEach(([rr, aa], j) => {
+        const [x, y] = polar(0, 0, rr, aa);
+        d += `${i === 0 && j === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)} `;
+      });
+    }
+    return `${d}Z`;
+  }
+
+  // running wheel: rim, rungs, spokes, hub
+  (function buildWheel() {
+    const g = el.wheelSpin;
+    g.setAttribute('transform', `translate(${W.x} ${W.y})`);
+    svg('circle', { r: R_RIM, fill: 'none', stroke: '#5C3A1E', 'stroke-width': 22 }, g);
+    svg('circle', { r: R_RIM, fill: 'none', stroke: '#D08A3E', 'stroke-width': 14 }, g);
+    svg('circle', { r: R_INNER - 2, fill: 'rgba(255,243,204,0.35)', stroke: '#5C3A1E', 'stroke-width': 3 }, g);
+    for (let i = 0; i < 6; i++) {
+      const [x, y] = polar(0, 0, R_INNER - 2, (i * TAU) / 6);
+      svg('line', { x1: 0, y1: 0, x2: x, y2: y, stroke: '#5C3A1E', 'stroke-width': 8, 'stroke-linecap': 'round' }, g);
+      svg('line', { x1: 0, y1: 0, x2: x, y2: y, stroke: '#E9A94A', 'stroke-width': 3.5, 'stroke-linecap': 'round' }, g);
+    }
+    for (let i = 0; i < 40; i++) {
+      const a = (i * TAU) / 40;
+      const [x1, y1] = polar(0, 0, R_RIM - 7, a);
+      const [x2, y2] = polar(0, 0, R_RIM + 7, a);
+      const marker = i === 0;
+      svg('line', {
+        x1, y1, x2, y2, 'stroke-linecap': 'round',
+        stroke: marker ? '#E8556D' : '#8A5220', 'stroke-width': marker ? 6 : 3,
+      }, g);
+    }
+    svg('circle', { r: 22, fill: '#E9A94A', stroke: '#5C3A1E', 'stroke-width': 4 }, g);
+  })();
+
+  function buildGear(parent, r, n, withCrank) {
+    parent.replaceChildren();
+    const spin = svg('g', {}, parent);
+    svg('path', { d: gearPath(r, n), fill: '#FFD36E', stroke: '#5C3A1E', 'stroke-width': 3, 'stroke-linejoin': 'round' }, spin);
+    svg('circle', { r: r * 0.58, fill: '#F6C25B', stroke: '#D99A3D', 'stroke-width': 3 }, spin);
+    if (r > 50) {
+      for (let i = 0; i < 4; i++) {
+        const [x, y] = polar(0, 0, r * 0.38, (i * TAU) / 4 + Math.PI / 4);
+        svg('circle', { cx: x, cy: y, r: r * 0.1, fill: '#E9A94A', stroke: '#5C3A1E', 'stroke-width': 2.5 }, spin);
+      }
+    }
+    if (withCrank) {
+      const len = Math.max(26, r * 0.62);
+      svg('line', { x1: 0, y1: 0, x2: len, y2: 0, stroke: '#5C3A1E', 'stroke-width': 9, 'stroke-linecap': 'round' }, spin);
+      svg('line', { x1: 0, y1: 0, x2: len, y2: 0, stroke: '#C27B37', 'stroke-width': 4.5, 'stroke-linecap': 'round' }, spin);
+      svg('circle', { cx: len, cy: 0, r: 10, fill: '#F59AB0', stroke: '#5C3A1E', 'stroke-width': 3 }, spin);
+    }
+    svg('circle', { r: 7, fill: '#5C3A1E' }, parent);
+    return spin;
+  }
+  const wheelGearSpin = buildGear(el.wheelGear, RS, CONFIG.wheelGear.teeth, false);
+  el.wheelGear.setAttribute('transform', `translate(${W.x} ${W.y})`);
+
+  // speed gauge: upper half-dial, green -> yellow -> red
+  const gaugeNeedle = (function buildGauge() {
+    const g = el.gauge;
+    const { x, y, r, max } = GAUGE;
+    const angOf = (v) => Math.PI + Math.PI * Math.min(1, Math.max(0, v / max));
+    const arc = (v0, v1, color) => {
+      const [x0, y0] = polar(x, y, r, angOf(v0));
+      const [x1, y1] = polar(x, y, r, angOf(v1));
+      svg('path', { d: `M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`, fill: 'none', stroke: color, 'stroke-width': 22 }, g);
+    };
+    svg('path', {
+      d: `M${x - r - 22} ${y + 14} A${r + 22} ${r + 22} 0 0 1 ${x + r + 22} ${y + 14} Z`,
+      fill: '#FFFDF5', stroke: '#5C3A1E', 'stroke-width': 4, 'stroke-linejoin': 'round',
+    }, g);
+    const warn = CONFIG.limit * CONFIG.warnFrac;
+    arc(0, warn, '#9BD38A');
+    arc(warn, CONFIG.limit, '#FFD15C');
+    arc(CONFIG.limit, max, '#F2836B');
+    svg('path', { d: `M${x - r - 11} ${y} A${r + 11} ${r + 11} 0 0 1 ${x + r + 11} ${y}`, fill: 'none', stroke: '#5C3A1E', 'stroke-width': 2.5 }, g);
+    const needle = svg('g', {}, g);
+    svg('line', { x1: 0, y1: 0, x2: r - 16, y2: 0, stroke: '#5C3A1E', 'stroke-width': 6, 'stroke-linecap': 'round' }, needle);
+    svg('circle', { cx: 0, cy: 0, r: 11, fill: '#E8556D', stroke: '#5C3A1E', 'stroke-width': 3 }, g);
+    const t1 = svg('text', { x, y: y + 44, 'text-anchor': 'middle', 'font-family': 'Mali, sans-serif', 'font-size': 20, 'font-weight': 700, fill: '#5C3A1E' }, g);
+    t1.textContent = 'ความเร็วล้อ';
+    const t2 = svg('text', { id: 'ratioText', x, y: y + 72, 'text-anchor': 'middle', 'font-family': 'Mali, sans-serif', 'font-size': 16, fill: '#8A5220' }, g);
+    t2.textContent = '';
+    return { node: needle, angOf };
+  })();
+  const ratioText = $('ratioText');
+
+  // runner frames (one <image> each, toggled)
+  const feetY = W.y + R_INNER;
+  const runnerBox = { x: W.x - RUNNER.w / 2, y: feetY - CONFIG.runFeetV * RUNNER.h };
+  const runnerImgs = CONFIG.runFrames.map((src, i) => svg('image', {
+    href: src, x: runnerBox.x, y: runnerBox.y, width: RUNNER.w, height: RUNNER.h,
+    preserveAspectRatio: 'xMidYMax meet', style: i === 0 ? '' : 'display:none',
+  }, el.runner));
+  let shownRunner = 0;
+  // standing pose while the wheel is still
+  const idleCfg = CONFIG.idle;
+  const idleW = idleCfg.height * idleCfg.aspect;
+  const idleImg = svg('image', {
+    href: idleCfg.src, x: W.x - idleW / 2, y: feetY - idleCfg.feetV * idleCfg.height,
+    width: idleW, height: idleCfg.height, preserveAspectRatio: 'xMidYMax meet',
+  }, el.runner);
+  let idleShown = true;
+  runnerImgs[0].style.display = 'none';
+  el.bubble.setAttribute('transform', `translate(${W.x + 82} ${runnerBox.y - 22})`);
+
+  // gear picker buttons
+  const gearBtns = CONFIG.gears.map((gear, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'gear-opt';
+    b.setAttribute('role', 'radio');
+    b.dataset.gear = String(i);
+    const s = 10 + i * 6;
+    b.innerHTML = `<svg viewBox="-25 -25 50 50" width="${s * 2}" height="${s * 2}" aria-hidden="true">
+        <path d="${gearPath(17, 8 + i * 2, 5)}" fill="#FFD36E" stroke="#5C3A1E" stroke-width="3.5" stroke-linejoin="round"/>
+        <circle r="6" fill="#E9A94A" stroke="#5C3A1E" stroke-width="3"/></svg><span>${gear.label}</span>`;
+    b.setAttribute('aria-label', `เฟือง${gear.label}`);
+    el.gearPicker.appendChild(b);
+    return b;
+  });
+  el.goalText.textContent = String(CONFIG.goal);
+
+  /* ---------- state ---------- */
+  const state = {
+    phase: 'ready',     // ready | run | over | win
+    gear: CONFIG.startGear,
+    wd: 0,              // driving gear angular speed (rad/s)
+    thetaW: 0,          // wheel angle (rad, clockwise)
+    time: 0,
+    dist: 0,
+    holding: false,
+    frameClock: 0,
+    tickAcc: 0,
+    warnTimer: 0,
+    endT: 0,            // time since game over / win
+    resultShown: false,
+    driveSpin: null,
+    driveC: 0,          // phase constant that keeps the teeth meshed
+  };
+  const ratio = () => CONFIG.gears[state.gear].r / RS;
+  const wheelOmega = () => state.wd * ratio();
+
+  function placeDriveGear() {
+    const gear = CONFIG.gears[state.gear];
+    const d = RS + gear.r;
+    const [cx, cy] = polar(W.x, W.y, d, GEAR_DIR);
+    el.driveGear.setAttribute('transform', `translate(${cx.toFixed(1)} ${cy.toFixed(1)})`);
+    state.driveSpin = buildGear(el.driveGear, gear.r, gear.teeth, true);
+    for (const line of [el.bracketOuter, el.bracketInner]) {
+      line.setAttribute('x1', W.x); line.setAttribute('y1', W.y);
+      line.setAttribute('x2', cx.toFixed(1)); line.setAttribute('y2', cy.toFixed(1));
+    }
+    // θd = -(rs/rd)·θw + c, with c chosen so a gap of the driving gear faces a wheel-gear tooth
+    const k = RS / gear.r;
+    state.driveC = GEAR_DIR + Math.PI - Math.PI / gear.teeth + k * GEAR_DIR;
+    ratioText.textContent = `เฟือง${gear.label}: ล้อหมุนเร็วสุด ${(gear.r / RS).toFixed(0)} เท่า`;
+    gearBtns.forEach((b, i) => b.setAttribute('aria-checked', String(i === state.gear)));
+  }
+
+  function selectGear(i) {
+    if (i === state.gear || state.phase === 'over' || state.phase === 'win') return;
+    const ww = wheelOmega();          // the wheel keeps its speed when you swap gears
+    state.gear = i;
+    state.wd = ww / ratio();
+    placeDriveGear();
+  }
+
+  /* ---------- UI helpers ---------- */
+  let bubbleShown = '';
+  function setBubble(text) {
+    if (text === bubbleShown) return;
+    bubbleShown = text;
+    if (!text) { el.bubble.setAttribute('opacity', '0'); return; }
+    el.bubbleText.textContent = text;
+    const w = Math.max(90, el.bubbleText.getComputedTextLength() + 40);
+    el.bubbleBox.setAttribute('x', (-w / 2).toFixed(1));
+    el.bubbleBox.setAttribute('width', w.toFixed(1));
+    el.bubble.setAttribute('opacity', '1');
+  }
+  let lastStatus = null;
+  function setStatus(text) {
+    if (text === lastStatus) return;
+    el.status.textContent = text;
+    lastStatus = text;
+  }
+  const starSvg = (on) => `<svg class="${on ? 'on' : ''}" viewBox="-14 -14 28 28" width="44" height="44" aria-hidden="true">
+      <path d="M0 -12 L3.4 -3.6 L12 -3.6 L5.2 2 L7.6 11 L0 5.6 L-7.6 11 L-5.2 2 L-12 -3.6 L-3.4 -3.6 Z"/></svg>`;
+  function starsFor(t) {
+    if (t <= CONFIG.stars[0]) return 3;
+    if (t <= CONFIG.stars[1]) return 2;
+    return 1;
+  }
+  function showResult() {
+    state.resultShown = true;
+    if (state.phase === 'win') {
+      const n = starsFor(state.time);
+      el.resultImg.src = 'assets/pull/frame-7.png';
+      el.resultTitle.textContent = 'ถึงพุดดิ้งแล้ว เย้~!';
+      el.resultStars.innerHTML = [0, 1, 2].map((i) => starSvg(i < n)).join('');
+      el.resultStars.setAttribute('aria-label', `ได้ ${n} ดาว`);
+      el.resultStars.hidden = false;
+      el.resultText.textContent = n === 3
+        ? `ใช้เวลา ${state.time.toFixed(1)} วิ เก่งมากกก!`
+        : `ใช้เวลา ${state.time.toFixed(1)} วิ  ลองให้ไม่เกิน ${CONFIG.stars[n === 2 ? 0 : 1]} วิ จะได้ดาวเพิ่มนะ`;
+    } else {
+      el.resultImg.src = 'assets/pull/frame-5.png';
+      el.resultTitle.textContent = 'ล้อเร็วเกินไปแล้ว~';
+      el.resultStars.hidden = true;
+      el.resultText.textContent =
+        `pompom ตามไม่ทันเลยกลิ้งไปเลย (วิ่งได้ ${state.dist.toFixed(1)} ม.) ลองปล่อยปุ่มตอนเข็มเข้าโซนสีเหลืองนะ`;
+    }
+    el.result.hidden = false;
+    el.retryBtn.focus({ preventScroll: true });
+  }
+
+  // Game over: the fail picture starts where pompom is, then spins and grows until it fills the screen
+  let failAnims = [];
+  function playFailFx() {
+    const from = el.runner.getBoundingClientRect();
+    el.failFx.hidden = false;
+    const to = el.failImg.getBoundingClientRect(); // final (full-screen) box
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !el.failImg.animate || to.width === 0) {
+      el.failBg.style.opacity = '1';
+      return;
+    }
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const s0 = Math.max(0.05, from.height / to.height);
+    const turns = 360 * CONFIG.fail.spins;
+    const opts = { duration: CONFIG.fail.duration, easing: 'cubic-bezier(0.45, 0, 0.3, 1)', fill: 'forwards' };
+    failAnims = [
+      el.failImg.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(${s0}) rotate(0deg)` },
+        { transform: 'translate(0px, 0px) scale(1) rotate(' + turns + 'deg)' },
+      ], opts),
+      el.failBg.animate([{ opacity: 0 }, { opacity: 1 }], opts),
+    ];
+  }
+  function clearFailFx() {
+    failAnims.forEach((a) => a.cancel());
+    failAnims = [];
+    el.failBg.style.opacity = '';
+    el.failFx.hidden = true;
+  }
+
+  function endGame(phase) {
+    state.phase = phase;
+    state.endT = 0;
+    stopHold();
+    el.holdBtn.disabled = true;
+    gearBtns.forEach((b) => { b.disabled = true; });
+    if (phase === 'over') {
+      playFailFx();
+      el.runner.setAttribute('opacity', '0'); // the big fail picture takes over
+      Sound.fail();
+    } else {
+      Sound.chime();
+    }
+  }
+
+  function resetGame() {
+    stopHold();
+    Object.assign(state, {
+      phase: 'ready', wd: 0, time: 0, dist: 0, frameClock: 0, tickAcc: 0,
+      warnTimer: 0, endT: 0, resultShown: false,
+    });
+    el.result.hidden = true;
+    clearFailFx();
+    el.holdBtn.disabled = false;
+    gearBtns.forEach((b) => { b.disabled = false; });
+    el.runner.removeAttribute('transform');
+    el.runner.removeAttribute('opacity');
+    setStatus('');
+  }
+
+  /* ---------- input ---------- */
+  function startHold() {
+    if (state.phase === 'over' || state.phase === 'win') return;
+    Sound.ensure();
+    if (state.phase === 'ready') state.phase = 'run'; // the clock starts on the first press
+    state.holding = true;
+    el.holdBtn.classList.add('is-holding');
+  }
+  function stopHold() {
+    state.holding = false;
+    el.holdBtn.classList.remove('is-holding');
+  }
+  el.holdBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { el.holdBtn.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    startHold();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    el.holdBtn.addEventListener(type, stopHold);
+  }
+  el.holdBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+  el.holdBtn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.repeat) startHold(); });
+  el.holdBtn.addEventListener('keyup', (e) => { if (e.key === 'Enter') stopHold(); });
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || !el.result.hidden) return; // let Space press the dialog's buttons
+    e.preventDefault();
+    if (!e.repeat) startHold();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code !== 'Space' || !el.result.hidden) return;
+    e.preventDefault();
+    stopHold();
+  });
+  window.addEventListener('blur', stopHold);
+
+  gearBtns.forEach((b, i) => b.addEventListener('click', () => {
+    Sound.ensure();
+    Sound.pop();
+    selectGear(i);
+  }));
+  el.resetBtn.addEventListener('click', () => { Sound.ensure(); Sound.pop(); resetGame(); });
+  el.retryBtn.addEventListener('click', () => { Sound.ensure(); Sound.pop(); resetGame(); el.holdBtn.focus({ preventScroll: true }); });
+  Sound.bindControl();
+
+  /* ---------- loop ---------- */
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+    last = now;
+
+    // driving gear: accelerate while held (up to the shared max), otherwise damped
+    const gear = CONFIG.gears[state.gear];
+    const { k, c } = CONFIG.damping;
+    if (state.holding && state.phase === 'run' && state.wd <= CONFIG.omegaMax) {
+      state.wd = Math.min(CONFIG.omegaMax, state.wd + gear.accel * dt);
+    } else {
+      // released, or above this gear's max after a gear swap
+      const floor = state.holding && state.phase === 'run' ? CONFIG.omegaMax : 0;
+      state.wd = Math.max(floor, state.wd - (k * state.wd + c) * dt);
+    }
+    const ww = wheelOmega();
+    state.thetaW += ww * dt;
+
+    if (state.phase === 'run') {
+      state.time += dt;
+      state.dist += ww * CONFIG.wheelRadiusM * dt;
+      if (ww > CONFIG.limit) endGame('over');
+      else if (state.dist >= CONFIG.goal) { state.dist = CONFIG.goal; endGame('win'); }
+    } else if (state.phase === 'over' || state.phase === 'win') {
+      state.endT += dt;
+      if (!state.resultShown && state.endT > (state.phase === 'over' ? 1.6 : 0.9)) showResult();
+    }
+
+    // sounds: gear clicks per wheel-gear tooth, warning beeps near the limit
+    state.tickAcc += ww * dt;
+    const toothAngle = TAU / CONFIG.wheelGear.teeth;
+    let ticks = 0;
+    while (state.tickAcc >= toothAngle) {
+      state.tickAcc -= toothAngle;
+      if (ticks++ < 2) Sound.tick();
+    }
+    const warning = state.phase === 'run' && ww >= CONFIG.limit * CONFIG.warnFrac;
+    if (warning) {
+      state.warnTimer -= dt;
+      if (state.warnTimer <= 0) { Sound.warn(); state.warnTimer = 0.35; }
+    } else {
+      state.warnTimer = 0;
+    }
+
+    // wheel + gears
+    const deg = (a) => ((a * 180) / Math.PI).toFixed(2);
+    el.wheelSpin.setAttribute('transform', `translate(${W.x} ${W.y}) rotate(${deg(state.thetaW)})`);
+    wheelGearSpin.setAttribute('transform', `rotate(${deg(state.thetaW)})`);
+    const thetaD = -(RS / gear.r) * state.thetaW + state.driveC;
+    state.driveSpin.setAttribute('transform', `rotate(${deg(thetaD)})`);
+    gaugeNeedle.node.setAttribute('transform',
+      `translate(${GAUGE.x} ${GAUGE.y}) rotate(${deg(gaugeNeedle.angOf(ww))})`);
+
+    // runner: standing picture while the wheel is still, running frames (rate follows the wheel) otherwise
+    const rimSpeed = ww * CONFIG.wheelRadiusM;
+    const still = ww <= 0.05;
+    if (still !== idleShown) {
+      idleImg.style.display = still ? '' : 'none';
+      runnerImgs[shownRunner].style.display = still ? 'none' : '';
+      idleShown = still;
+    }
+    if (!still) {
+      state.frameClock += dt * (4 + rimSpeed * 8);
+      const fi = Math.floor(state.frameClock) % runnerImgs.length;
+      if (fi !== shownRunner) {
+        runnerImgs[shownRunner].style.display = 'none';
+        runnerImgs[fi].style.display = '';
+        shownRunner = fi;
+      }
+    }
+    const lean = Math.min(8, ww * 2.2);
+    el.runner.setAttribute('transform', `rotate(${lean.toFixed(2)} ${W.x} ${feetY})`);
+
+    // bubble + status
+    if (state.phase === 'over') setBubble('');
+    else if (state.phase === 'win') setBubble('ถึงแล้ว~ พุดดิ้ง!');
+    else if (warning) setBubble('เร็วไปแล้วน้า~!');
+    else if (state.phase === 'ready') setBubble('กดปุ่มเลย~');
+    else setBubble('');
+    setStatus(warning ? 'ระวัง! ล้อเร็วเกินไปแล้ว ปล่อยปุ่มก่อน~' : '');
+
+    // HUD
+    const pct = Math.min(100, (state.dist / CONFIG.goal) * 100);
+    el.timeText.textContent = state.time.toFixed(1);
+    el.distText.textContent = Math.min(state.dist, CONFIG.goal).toFixed(1);
+    el.progFill.style.width = `${pct.toFixed(2)}%`;
+    el.progRunner.style.left = `${pct.toFixed(2)}%`;
+    el.progress.setAttribute('aria-valuenow', pct.toFixed(0));
+
+    requestAnimationFrame(frame);
+  }
+
+  placeDriveGear();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
