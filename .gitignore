@@ -1,0 +1,7 @@
+# macOS
+.DS_Store
+
+# Source files not used by the page (kept locally only)
+assets/resource/
+assets/pull animation frame/
+assets/pudding/Gemini_Generated_Image_*.png
