@@ -681,6 +681,7 @@
 
   /* ---------- sound control ---------- */
   Sound.bindControl();
+  Sound.bindNavSounds();
 
   el.resetBtn.addEventListener('click', () => {
     if (state.lift <= 0 || state.lowering) return;

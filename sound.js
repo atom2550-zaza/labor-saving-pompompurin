@@ -23,7 +23,9 @@
   const level = () => (muted ? 0 : volume * volume); // perceptual-ish curve
   const apply = () => { if (master) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.02); };
 
-  // Must be called from a user gesture the first time (browser autoplay rules)
+  // Browsers only let audio start inside a user activation (on phones that is the finger
+  // *lifting* — touchend / pointerup / click — not touch-down). Safe to call any time:
+  // outside an activation the context just stays suspended until the next one.
   function ensure() {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -36,10 +38,35 @@
       const data = noiseBuf.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     }
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
     return ctx;
   }
-  const ready = () => ctx !== null && ctx.state === 'running' && level() > 0;
+  // True while the page is inside a user activation, i.e. a resume() just requested will succeed.
+  const activationNow = () => Boolean(navigator.userActivation && navigator.userActivation.isActive);
+  // Play when running; while a resume is under way inside a gesture, schedule anyway —
+  // the sound starts as soon as the context wakes up (so the very first pop is not lost).
+  const ready = () => ctx !== null && level() > 0 &&
+    (ctx.state === 'running' || (ctx.state === 'suspended' && activationNow()));
+
+  // Unlock on the first gesture anywhere on the page (iOS also needs a buffer played inside it)
+  const UNLOCK_EVENTS = ['pointerup', 'touchend', 'click', 'keydown', 'pointerdown'];
+  function unlock() {
+    if (!ensure()) return;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch (_) { /* ignore */ }
+    if (ctx.state === 'running') {
+      UNLOCK_EVENTS.forEach((t) => document.removeEventListener(t, unlock, true));
+    }
+  }
+  UNLOCK_EVENTS.forEach((t) => document.addEventListener(t, unlock, { capture: true, passive: true }));
+  // Coming back to a page from the back/forward cache: wake the context again on the next gesture
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) UNLOCK_EVENTS.forEach((t) => document.addEventListener(t, unlock, { capture: true, passive: true }));
+  });
 
   function envelope(g, t, peak, attack, decay) {
     g.gain.setValueAtTime(0.0001, t);
@@ -158,6 +185,28 @@
         api.pop();
       });
       sync();
+    },
+
+    // Links that leave the page: play the pop first, then navigate a moment later
+    // (navigating straight away would cut the sound off).
+    bindNavSounds(selector = 'a[href].back-btn, a[href].game-card, a[href].link-btn') {
+      document.querySelectorAll(selector).forEach((a) => {
+        a.addEventListener('click', (e) => {
+          // keep normal browser behaviour for new-tab / modified clicks
+          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          if (a.target && a.target !== '_self') return;
+          e.preventDefault();
+          if (a.dataset.navigating) return;
+          a.dataset.navigating = '1';
+          ensure();
+          api.pop();
+          setTimeout(() => { window.location.href = a.href; }, 150);
+        });
+      });
+      // allow clicking again after coming back via the browser's back button
+      window.addEventListener('pageshow', () => {
+        document.querySelectorAll('[data-navigating]').forEach((n) => { delete n.dataset.navigating; });
+      });
     },
   };
 

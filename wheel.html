@@ -709,6 +709,7 @@
   el.resetBtn.addEventListener('click', () => { Sound.ensure(); Sound.pop(); resetGame(); });
   el.retryBtn.addEventListener('click', () => { Sound.ensure(); Sound.pop(); resetGame(); el.holdBtn.focus({ preventScroll: true }); });
   Sound.bindControl();
+  Sound.bindNavSounds();
 
   /* ---------- loop ---------- */
   let last = performance.now();
