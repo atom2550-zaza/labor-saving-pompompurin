@@ -48,19 +48,18 @@
       throw new RangeError('card face ids must be unique');
     }
 
-    // Spread the requested pairs over the available faces as evenly as
-    // possible. Any face can contribute several pairs when there are more
-    // pairs than pictures; copies keep the same id, so any two match.
-    const pairsPerFace = Math.floor(pairCount / faceIds.length);
-    const bonusCount = pairCount % faceIds.length;
-    const bonusIds = new Set(
-      bonusCount > 0 ? shuffle(faceIds, rng).slice(0, bonusCount) : [],
-    );
-    const deck = [];
-    for (const faceId of faceIds) {
-      const copies = (pairsPerFace + (bonusIds.has(faceId) ? 1 : 0)) * 2;
-      for (let copy = 0; copy < copies; copy += 1) deck.push(faceId);
+    // The original twelve faces always come first. If a difficulty needs more
+    // pairs, fill the gap with a random sample of distinct extra faces.
+    const baseIds = cards.filter((card) => card.group === 'base').map((card) => card.id);
+    const extraIds = cards.filter((card) => card.group !== 'base').map((card) => card.id);
+    const chosenBase = baseIds.slice(0, pairCount);
+    const extraNeeded = pairCount - chosenBase.length;
+    if (extraNeeded > extraIds.length) {
+      throw new RangeError('not enough extra card faces for this difficulty');
     }
+    const chosenExtra = extraNeeded > 0 ? shuffle(extraIds, rng).slice(0, extraNeeded) : [];
+    const selectedIds = [...chosenBase, ...chosenExtra];
+    const deck = selectedIds.flatMap((faceId) => [faceId, faceId]);
     return shuffle(deck, rng);
   }
 

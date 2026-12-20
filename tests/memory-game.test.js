@@ -48,61 +48,57 @@ test('the three difficulties contain 12, 24 and 32 pairs', () => {
   assert.equal(MemoryGame.DIFFICULTIES.hard.label, 'ยาก');
 });
 
-test('the card catalog points at twelve unique, readable artwork files', () => {
-  assert.equal(MemoryCards.cards.length, 12);
-  assert.equal(new Set(MemoryCards.cards.map((card) => card.id)).size, 12);
-  assert.equal(new Set(MemoryCards.cards.map((card) => card.name)).size, 12);
+test('the catalog has twelve base faces and sixty-six extra pair pictures', () => {
+  assert.equal(MemoryCards.cards.length, 78);
+  assert.equal(MemoryCards.cards.filter((card) => card.group === 'base').length, 12);
+  assert.equal(MemoryCards.cards.filter((card) => card.group === 'extra').length, 66);
+  assert.equal(new Set(MemoryCards.cards.map((card) => card.id)).size, 78);
+  assert.equal(new Set(MemoryCards.cards.map((card) => card.name)).size, 78);
   for (const card of MemoryCards.cards) {
     assert.equal(typeof card.name, 'string');
     assert.ok(card.name.trim().length > 0);
     assert.equal(typeof card.image, 'string');
     assert.ok(card.image.trim().length > 0);
+    assert.ok(card.group === 'base' || card.group === 'extra');
     assert.equal(fs.existsSync(path.join(__dirname, '..', card.image)), true, `${card.image} should exist`);
     assert.equal(typeof card.placeholder.palette.background, 'string');
     assert.ok(card.placeholder.pattern >= 0 && card.placeholder.pattern < 4);
   }
 });
 
-test('decks repeat faces evenly when harder levels need more pairs than pictures', () => {
-  const ids = MemoryCards.cards.map((card) => card.id);
+test('decks use all original faces first then fill the gap with extras', () => {
+  const baseIds = MemoryCards.cards.filter((card) => card.group === 'base').map((card) => card.id);
+  const extraIds = MemoryCards.cards.filter((card) => card.group === 'extra').map((card) => card.id);
   for (const difficulty of Object.values(MemoryGame.DIFFICULTIES)) {
     const deck = MemoryGame.createDeck(MemoryCards.cards, difficulty.pairs, seededRng());
     assert.equal(deck.length, difficulty.pairs * 2);
     const counts = new Map();
     for (const faceId of deck) counts.set(faceId, (counts.get(faceId) || 0) + 1);
-    assert.deepEqual([...counts.keys()].sort(), [...ids].sort());
-    assert.ok([...counts.values()].every((count) => count % 2 === 0));
-    assert.equal(
-      [...counts.values()].reduce((total, count) => total + count / 2, 0),
-      difficulty.pairs,
-    );
-    const sortedCounts = [...counts.values()].sort((a, b) => a - b);
-    if (difficulty.id === 'easy') assert.deepEqual(sortedCounts, Array(12).fill(2));
-    if (difficulty.id === 'medium') assert.deepEqual(sortedCounts, Array(12).fill(4));
-    if (difficulty.id === 'hard') {
-      assert.deepEqual(sortedCounts, [...Array(4).fill(4), ...Array(8).fill(6)]);
-    }
+    assert.equal(counts.size, difficulty.pairs);
+    assert.ok([...counts.values()].every((count) => count === 2));
+    assert.ok(baseIds.every((id) => counts.get(id) === 2), 'every original face should be present');
+    const selectedExtras = [...counts.keys()].filter((id) => extraIds.includes(id));
+    assert.equal(selectedExtras.length, difficulty.pairs - baseIds.length);
+    assert.ok(selectedExtras.every((id) => extraIds.includes(id)));
   }
 });
 
-test('any copies of the same face can match when that face has several pairs', () => {
-  const game = makeGame('hard', 314);
-  const positions = new Map();
-  game.state.cards.forEach((card, index) => {
-    if (!positions.has(card.faceId)) positions.set(card.faceId, []);
-    positions.get(card.faceId).push(index);
-  });
-  const indices = [...positions.values()].find((list) => list.length >= 4);
-  assert.ok(indices, 'the hard deck should contain a face with at least two pairs');
+test('extra faces are chosen randomly but repeat with the same seed', () => {
+  const cards = MemoryCards.cards;
+  const extraIds = new Set(cards.filter((card) => card.group === 'extra').map((card) => card.id));
+  const extrasOf = (deck) => [...new Set(deck)].filter((id) => extraIds.has(id)).sort();
 
-  game.flip(indices[0]);
-  assert.equal(game.flip(indices[1]).event, 'match');
-  assert.equal(game.flip(indices[2]).event, 'first');
-  assert.equal(game.flip(indices[3]).event, 'match');
-  assert.equal(game.state.matchedPairs, 2);
-  assert.equal(game.state.moves, 2);
-  assert.equal(game.state.cards[indices[0]].state, 'matched');
-  assert.equal(game.state.cards[indices[3]].state, 'matched');
+  const firstMedium = extrasOf(MemoryGame.createDeck(cards, 24, seededRng(123)));
+  const sameMedium = extrasOf(MemoryGame.createDeck(cards, 24, seededRng(123)));
+  const otherMedium = extrasOf(MemoryGame.createDeck(cards, 24, seededRng(124)));
+  assert.deepEqual(firstMedium, sameMedium);
+  assert.notDeepEqual(firstMedium, otherMedium);
+  assert.equal(firstMedium.length, 12);
+
+  const firstHard = extrasOf(MemoryGame.createDeck(cards, 32, seededRng(123)));
+  const otherHard = extrasOf(MemoryGame.createDeck(cards, 32, seededRng(124)));
+  assert.notDeepEqual(firstHard, otherHard);
+  assert.equal(firstHard.length, 20);
 });
 
 test('shuffling uses an injected random source and leaves its input alone', () => {
@@ -238,4 +234,8 @@ test('invalid difficulty, empty catalogs, invalid pair counts and duplicate ids 
   assert.throws(() => MemoryGame.createDeck(MemoryCards.cards, 0, seededRng()), /positive integer/);
   const duplicate = [{ id: 'same' }, { id: 'same' }];
   assert.throws(() => MemoryGame.createDeck(duplicate, 2, seededRng()), /unique/);
+  const tooFewExtras = MemoryCards.cards.filter(
+    (card) => card.group === 'base' || card.id === 'pair-01',
+  );
+  assert.throws(() => MemoryGame.createDeck(tooFewExtras, 32, seededRng()), /not enough extra/);
 });
