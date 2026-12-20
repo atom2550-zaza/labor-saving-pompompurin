@@ -39,9 +39,9 @@ function findMismatch(game) {
   return [first, second];
 }
 
-test('the three difficulties contain 12, 18 and 24 pairs', () => {
+test('the three difficulties contain 12, 20 and 24 pairs', () => {
   assert.equal(MemoryGame.DIFFICULTIES.easy.pairs, 12);
-  assert.equal(MemoryGame.DIFFICULTIES.medium.pairs, 18);
+  assert.equal(MemoryGame.DIFFICULTIES.medium.pairs, 20);
   assert.equal(MemoryGame.DIFFICULTIES.hard.pairs, 24);
   assert.equal(MemoryGame.DIFFICULTIES.easy.label, 'ง่าย');
   assert.equal(MemoryGame.DIFFICULTIES.medium.label, 'กลาง');
@@ -88,12 +88,12 @@ test('extra faces are chosen randomly but repeat with the same seed', () => {
   const extraIds = new Set(cards.filter((card) => card.group === 'extra').map((card) => card.id));
   const extrasOf = (deck) => [...new Set(deck)].filter((id) => extraIds.has(id)).sort();
 
-  const firstMedium = extrasOf(MemoryGame.createDeck(cards, 18, seededRng(123)));
-  const sameMedium = extrasOf(MemoryGame.createDeck(cards, 18, seededRng(123)));
-  const otherMedium = extrasOf(MemoryGame.createDeck(cards, 18, seededRng(124)));
+  const firstMedium = extrasOf(MemoryGame.createDeck(cards, 20, seededRng(123)));
+  const sameMedium = extrasOf(MemoryGame.createDeck(cards, 20, seededRng(123)));
+  const otherMedium = extrasOf(MemoryGame.createDeck(cards, 20, seededRng(124)));
   assert.deepEqual(firstMedium, sameMedium);
   assert.notDeepEqual(firstMedium, otherMedium);
-  assert.equal(firstMedium.length, 6);
+  assert.equal(firstMedium.length, 8);
 
   const firstHard = extrasOf(MemoryGame.createDeck(cards, 24, seededRng(123)));
   const otherHard = extrasOf(MemoryGame.createDeck(cards, 24, seededRng(124)));
@@ -217,8 +217,8 @@ test('resetting starts a clean round without changing difficulty', () => {
   const fresh = game.reset();
   assert.equal(fresh, game.state);
   assert.equal(fresh.difficulty, 'medium');
-  assert.equal(fresh.totalPairs, 18);
-  assert.equal(fresh.cards.length, 36);
+  assert.equal(fresh.totalPairs, 20);
+  assert.equal(fresh.cards.length, 40);
   assert.equal(fresh.moves, 0);
   assert.equal(fresh.matchedPairs, 0);
   assert.equal(fresh.locked, false);

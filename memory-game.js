@@ -16,7 +16,7 @@
 
   const DIFFICULTIES = Object.freeze({
     easy: Object.freeze({ id: 'easy', label: 'ง่าย', pairs: 12 }),
-    medium: Object.freeze({ id: 'medium', label: 'กลาง', pairs: 18 }),
+    medium: Object.freeze({ id: 'medium', label: 'กลาง', pairs: 20 }),
     hard: Object.freeze({ id: 'hard', label: 'ยาก', pairs: 24 }),
   });
 
