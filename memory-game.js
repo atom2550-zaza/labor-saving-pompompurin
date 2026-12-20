@@ -16,8 +16,8 @@
 
   const DIFFICULTIES = Object.freeze({
     easy: Object.freeze({ id: 'easy', label: 'ง่าย', pairs: 12 }),
-    medium: Object.freeze({ id: 'medium', label: 'กลาง', pairs: 24 }),
-    hard: Object.freeze({ id: 'hard', label: 'ยาก', pairs: 32 }),
+    medium: Object.freeze({ id: 'medium', label: 'กลาง', pairs: 18 }),
+    hard: Object.freeze({ id: 'hard', label: 'ยาก', pairs: 24 }),
   });
 
   function shuffle(items, rng = Math.random) {
