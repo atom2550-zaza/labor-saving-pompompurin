@@ -72,6 +72,12 @@
   }
   .game-card:hover { transform: translateY(-3px); box-shadow: 0 11px 0 var(--caramel-dark); }
   .game-card:active { transform: translateY(5px); box-shadow: 0 3px 0 var(--caramel-dark); }
+  .game-card.seesaw-card {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: 372px;
+    justify-self: center;
+  }
   .game-art {
     height: 120px;
     width: 100%;
@@ -87,6 +93,7 @@
   .game-art .art-char { height: 104px; }
   .game-art .art-pudding { height: 54px; }
   .game-art .art-gear { height: 70px; align-self: center; }
+  .game-art .art-seesaw { height: 108px; width: auto; align-self: center; }
   .game-card h2 { margin: 8px 0 0; font-size: 1.3rem; }
   .game-card p { margin: 0; opacity: 0.8; font-size: 0.95rem; }
   .play-btn {
@@ -149,6 +156,27 @@
         </div>
         <h2>pompom วิ่งบนล้อ</h2>
         <p>เลือกเฟืองหมุนล้อ พา pompom วิ่งไปให้ถึงพุดดิ้ง แต่อย่าให้ล้อเร็วเกินนะ!</p>
+        <span class="play-btn">เล่นเลย →</span>
+      </a>
+      <a class="game-card seesaw-card" href="seesaw.html">
+        <div class="game-art" aria-hidden="true">
+          <svg class="art-seesaw" viewBox="0 0 260 112" width="245" height="112">
+            <ellipse cx="130" cy="106" rx="102" ry="5" fill="#5C3A1E" opacity="0.12"/>
+            <path d="M130 64 L102 102 Q130 109 158 102 Z" fill="#C27B37" stroke="#5C3A1E" stroke-width="3" stroke-linejoin="round"/>
+            <g transform="rotate(10 130 66)">
+              <rect x="24" y="60" width="212" height="12" rx="6" fill="#D99A4E" stroke="#5C3A1E" stroke-width="3"/>
+              <circle cx="130" cy="66" r="5" fill="#FFD36E" stroke="#5C3A1E" stroke-width="2.5"/>
+            </g>
+            <image href="assets/idle/idle.png" x="58" y="1" width="44" height="48"/>
+            <image href="assets/pudding/pudding.png" x="145" y="20" width="71" height="47"/>
+            <g fill="#FFC444" stroke="#5C3A1E" stroke-width="2">
+              <path d="M224 21l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6-4.5-4 6-1z"/>
+              <path d="M34 30l2 4 4 .5-3 2.5.7 4-3.7-2-3.7 2 .7-4-3-2.5 4-.5z" opacity="0.7"/>
+            </g>
+          </svg>
+        </div>
+        <h2>กระโดดสูงด้วยไม้กระดก</h2>
+        <p>ลาก pompom กับพุดดิ้งวางตรงไหนก็ได้ เลือกพุดดิ้ง 3 ขนาด แล้วปล่อยให้ไม้กระดกดีดขึ้นไปสูงสุด!</p>
         <span class="play-btn">เล่นเลย →</span>
       </a>
     </nav>

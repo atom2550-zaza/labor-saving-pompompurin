@@ -1,0 +1,1295 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ไม้กระดกกระโดดสูง — สนามเด็กเล่นของ pompom</title>
+<link rel="icon" type="image/png" href="assets/pudding/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+  .game-page {
+    width: min(100%, 1000px, max(360px, calc((100vh - 370px) * 1.5625)));
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+  }
+  .hud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    background: var(--paper);
+    border: 3px solid var(--brown);
+    border-radius: 999px;
+    box-shadow: 0 3px 0 var(--caramel-dark);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  #heightText { font-size: 1.45rem; line-height: 1; }
+  .live-stars, .result-stars { display: flex; align-items: center; justify-content: center; gap: 2px; }
+  .star-svg { display: block; width: 28px; height: 28px; overflow: visible; }
+  .star-svg path {
+    fill: #EADFC6;
+    stroke: var(--brown);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    transition: fill 0.15s ease;
+  }
+  .star-svg.on path { fill: #FFC444; }
+  .hud-target { font-size: 0.86rem; padding-inline: 12px; opacity: 0.92; }
+  .hud-target b { font-size: 1rem; }
+
+  .stage { width: 100%; position: relative; background: #FFF7DD; }
+  #scene { display: block; width: 100%; height: auto; overflow: hidden; }
+
+  .item { cursor: grab; touch-action: none; outline: none; }
+  .item .item-hit { pointer-events: all; touch-action: none; }
+  .item .char-art, .item .char-bob, .item image { pointer-events: none; }
+  .item.is-locked { cursor: default; }
+  .item.is-locked .item-hit { pointer-events: none; }
+  .item.is-dragging { cursor: grabbing; }
+  .item .focus-ring { opacity: 0; pointer-events: none; }
+  .item:focus-visible .focus-ring { opacity: 1; }
+  .item.is-idle .char-bob {
+    animation: idle-bob 2s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  .item.item-pudding.is-idle .char-bob {
+    animation: pudding-idle 2.35s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  .char-art { transform-box: fill-box; transform-origin: 50% 100%; }
+  .item.is-squashed .char-art { animation: squash-pulse 0.3s ease-out; }
+  @keyframes idle-bob {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-5px) rotate(-1deg); }
+  }
+  @keyframes pudding-idle {
+    0%, 100% { transform: scale(1, 1) rotate(0deg); }
+    45% { transform: scale(1.025, 0.975) rotate(-1.5deg); }
+    70% { transform: scale(0.99, 1.015) rotate(1deg); }
+  }
+  @keyframes squash-pulse {
+    0% { transform: scale(1, 1); }
+    35% { transform: scale(1.28, 0.68); }
+    70% { transform: scale(0.92, 1.12); }
+    100% { transform: scale(1, 1); }
+  }
+
+  .drop-guide, .peak-guide, .run-ruler, .speed-lines, .burst-layer { pointer-events: none; }
+  .world-text {
+    font-family: 'Mali', system-ui, sans-serif;
+    font-weight: 700;
+    paint-order: stroke;
+    stroke: #FFF7DD;
+    stroke-width: 5px;
+    stroke-linejoin: round;
+  }
+
+  .size-picker {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    padding: 5px;
+    background: var(--paper);
+    border: 3px solid var(--brown);
+    border-radius: 24px;
+    box-shadow: 0 4px 0 var(--caramel-dark);
+  }
+  .size-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    width: 66px;
+    flex: 0 0 66px;
+    min-height: 68px;
+    padding: 4px 3px 5px;
+    border: 3px solid transparent;
+    border-radius: 17px;
+    background: transparent;
+    box-shadow: none;
+    line-height: 1.05;
+    touch-action: manipulation;
+  }
+  .size-btn:hover:not(:disabled) { background: #FFF3CC; }
+  .size-btn[aria-pressed="true"] {
+    background: var(--custard);
+    border-color: var(--brown);
+    box-shadow: 0 3px 0 var(--caramel-dark);
+  }
+  .size-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+  .size-btn:disabled { opacity: 0.42; cursor: default; }
+  .size-btn img { display: block; width: auto; height: var(--preview-h); pointer-events: none; }
+  .size-name { font-size: 0.84rem; }
+  .size-weight { font-size: 0.64rem; font-weight: 500; opacity: 0.72; white-space: nowrap; }
+
+  .controls { margin-top: 14px; gap: 8px 10px; }
+  .release-btn {
+    padding: 12px 24px;
+    min-height: 52px;
+    touch-action: manipulation;
+  }
+  .release-btn:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 2px 0 var(--caramel-dark); }
+  .reset-btn { padding-inline: 18px; touch-action: manipulation; }
+  .hint kbd { font-size: 0.88em; }
+
+  /* result dialog: shares the wheel game's gold/grey stars and rounded card */
+  .result {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(255, 238, 186, 0.84);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+  .result[hidden] { display: none; }
+  .result-card {
+    width: min(100%, 440px);
+    padding: 22px 22px 26px;
+    text-align: center;
+    background: var(--paper);
+    border: 4px solid var(--brown);
+    border-radius: 32px;
+    box-shadow: 0 10px 0 var(--caramel-dark);
+    animation: pop-in 0.3s ease-out;
+  }
+  .result-stars { gap: 8px; margin: 2px 0 8px; }
+  .result-stars .star-svg { width: 48px; height: 48px; }
+  .result-stars .star-svg.on { animation: star-pop 0.3s both; transform-origin: center; }
+  .result-kicker { margin: 2px 0 0; font-size: 0.9rem; font-weight: 700; opacity: 0.72; }
+  .result-height { margin: 0; line-height: 1.05; }
+  .result-height strong { font-size: clamp(2.2rem, 8vw, 3.3rem); }
+  .result-height span { margin-left: 4px; font-size: 1.15rem; font-weight: 700; }
+  .result-card h2 { margin: 10px 0 3px; font-size: clamp(1.35rem, 5vw, 1.75rem); }
+  .result-card p { margin: 5px 0 0; opacity: 0.85; }
+  .result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 18px;
+  }
+  .result-actions .hold-btn { padding: 11px 26px; touch-action: manipulation; }
+  .link-btn {
+    display: inline-block;
+    padding: 10px 22px;
+    font-weight: 700;
+    color: var(--brown);
+    text-decoration: none;
+    background: var(--paper);
+    border: 4px solid var(--brown);
+    border-radius: 999px;
+    box-shadow: 0 5px 0 var(--caramel-dark);
+  }
+  .link-btn:hover { background: #FFF3CC; }
+  .link-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--caramel-dark); }
+
+  @keyframes pop-in {
+    from { transform: scale(0.86); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  @keyframes star-pop {
+    from { transform: scale(0.2) rotate(-24deg); opacity: 0.2; }
+    to { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+  @keyframes burst-out {
+    from { transform: scale(0.35); opacity: 0.9; }
+    to { transform: scale(1.85); opacity: 0; }
+  }
+  .burst-parts { animation: burst-out 0.55s ease-out forwards; transform-box: fill-box; transform-origin: center; }
+
+  @media (max-width: 620px) {
+    .hud { gap: 6px 8px; }
+    .hud-pill { padding: 4px 11px; }
+    #heightText { font-size: 1.2rem; }
+    .star-svg { width: 24px; height: 24px; }
+    .hud-target { font-size: 0.78rem; }
+    .size-picker { gap: 2px; }
+    .size-btn { min-width: 52px; padding-inline: 5px; }
+    .controls { gap: 8px; }
+    .release-btn { padding: 11px 24px; }
+  }
+
+  @media (max-height: 820px) and (min-width: 761px) {
+    .hint { display: none; }
+    .status { min-height: 0.8em; margin-top: 8px; }
+    body { padding-bottom: 6px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .item.is-idle .char-bob, .item.item-pudding.is-idle .char-bob,
+    .item.is-squashed .char-art, .burst-parts, .result-stars .star-svg.on {
+      animation: none;
+    }
+    .result-card { animation: none; }
+    .star-svg path { transition: none; }
+  }
+</style>
+</head>
+<body class="has-corner-ui">
+  <a class="back-btn" id="backLink" href="index.html" aria-label="กลับหน้าหลัก">← หน้าหลัก</a>
+  <div class="sound-ctrl" id="soundCtrl" role="group" aria-label="เสียง">
+    <button id="muteBtn" class="icon-btn" type="button" aria-label="ปิดเสียง" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M3.5 9h4l5-4v14l-5-4h-4z" fill="currentColor"/>
+        <g class="waves" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/>
+          <path d="M18 7a7 7 0 0 1 0 10"/>
+        </g>
+        <g class="mute-x" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>
+        </g>
+      </svg>
+    </button>
+    <input id="volSlider" type="range" min="0" max="100" step="1" value="60" aria-label="ระดับเสียง">
+  </div>
+
+  <div class="game-page" id="gamePage">
+    <header>
+      <h1>ดีด pompom ให้ลอยสูง<span class="nowrap">กันเถอะ~ <img class="title-pudding" src="assets/pudding/pudding.png" alt=""></span></h1>
+      <p>ลาก pompom กับพุดดิ้งวางตรงไหนก็ได้ เลือกพุดดิ้งให้หนัก ๆ แล้วปล่อยให้ไม้กระดกเด้ง!</p>
+    </header>
+
+    <div class="hud" aria-label="คะแนนรอบนี้">
+      <div class="hud-pill">รอบนี้ <strong id="heightText">0.00</strong> ม.</div>
+      <div class="live-stars" id="liveStars" role="img" aria-label="ยังไม่ได้ดาว"></div>
+      <div class="hud-pill hud-target" id="starGoal" aria-label="เกณฑ์ดาว">★ <b id="goal1">3</b> · ★★ <b id="goal2">10</b> · ★★★ <b id="goal3">16</b> ม.</div>
+    </div>
+
+    <main class="stage" id="stage">
+      <svg id="scene" viewBox="0 0 1000 640" role="group" aria-labelledby="sceneTitle sceneDesc">
+        <title id="sceneTitle">ไม้กระดกสำหรับดีด pompompurin ให้ลอยสูง</title>
+        <desc id="sceneDesc">ลาก pompompurin และพุดดิ้งไปวางที่ใดก็ได้ในฉาก วางพุดดิ้งหนัก ๆ ฝั่งตรงข้ามจุดหมุนกับ pompom แล้วกดปล่อยพุดดิ้ง</desc>
+        <defs>
+          <linearGradient id="skyGradient" gradientUnits="userSpaceOnUse" x1="0" y1="-5200" x2="0" y2="640">
+            <stop offset="0" stop-color="#8FD0ED"/>
+            <stop offset="0.5" stop-color="#B2E0F3"/>
+            <stop offset="0.78" stop-color="#D9EEF0"/>
+            <stop offset="0.93" stop-color="#F7F1D9"/>
+            <stop offset="1" stop-color="#FFF3D4"/>
+          </linearGradient>
+          <pattern id="wallDots" width="52" height="52" patternUnits="userSpaceOnUse">
+            <circle cx="13" cy="13" r="4.5" fill="#FFE6A0"/>
+            <circle cx="39" cy="39" r="4.5" fill="#FFE6A0"/>
+          </pattern>
+          <linearGradient id="wallFadeGradient" gradientUnits="userSpaceOnUse" x1="0" y1="-160" x2="0" y2="20">
+            <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+            <stop offset="1" stop-color="#FFFFFF" stop-opacity="1"/>
+          </linearGradient>
+          <mask id="wallFadeMask" maskUnits="userSpaceOnUse" x="0" y="-160" width="1000" height="735">
+            <rect x="0" y="-160" width="1000" height="735" fill="url(#wallFadeGradient)"/>
+          </mask>
+          <g id="cloudShape">
+            <ellipse cx="0" cy="0" rx="74" ry="24" fill="#FFFDF5"/>
+            <circle cx="-34" cy="-14" r="29" fill="#FFFDF5"/>
+            <circle cx="8" cy="-26" r="38" fill="#FFFDF5"/>
+            <circle cx="45" cy="-7" r="25" fill="#FFFDF5"/>
+          </g>
+          <radialGradient id="sunGlow">
+            <stop offset="0" stop-color="#FFF4B8" stop-opacity="0.95"/>
+            <stop offset="1" stop-color="#FFF4B8" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <g id="world">
+          <rect x="-120" y="-30000" width="1240" height="30700" fill="url(#skyGradient)"/>
+          <g id="farClouds" opacity="0.72" aria-hidden="true">
+            <g transform="translate(160 -650) scale(0.8)"><use href="#cloudShape"/></g>
+            <g transform="translate(800 -1100) scale(0.65)"><use href="#cloudShape"/></g>
+            <g transform="translate(240 -1750) scale(0.95)"><use href="#cloudShape"/></g>
+            <g transform="translate(770 -2450) scale(0.85)"><use href="#cloudShape"/></g>
+            <g transform="translate(110 -3250) scale(1.12)"><use href="#cloudShape"/></g>
+            <g transform="translate(700 -4200) scale(1.05)"><use href="#cloudShape"/></g>
+            <g transform="translate(280 -5600) scale(1.35)"><use href="#cloudShape"/></g>
+            <g transform="translate(790 -7700) scale(1.2)"><use href="#cloudShape"/></g>
+            <g transform="translate(170 -11200) scale(1.5)"><use href="#cloudShape"/></g>
+            <g transform="translate(750 -14500) scale(1.35)"><use href="#cloudShape"/></g>
+          </g>
+          <g aria-hidden="true">
+            <circle cx="825" cy="-2900" r="220" fill="url(#sunGlow)"/>
+            <circle cx="825" cy="-2900" r="98" fill="#FFE08B" opacity="0.9"/>
+          </g>
+          <g id="nearClouds" opacity="0.82" aria-hidden="true">
+            <g transform="translate(840 -360) scale(0.45)"><use href="#cloudShape"/></g>
+            <g transform="translate(100 -850) scale(0.7)"><use href="#cloudShape"/></g>
+            <g transform="translate(820 -1400) scale(0.68)"><use href="#cloudShape"/></g>
+            <g transform="translate(460 -1950) scale(1)"><use href="#cloudShape"/></g>
+            <g transform="translate(830 -2750) scale(0.9)"><use href="#cloudShape"/></g>
+            <g transform="translate(180 -3500) scale(1.1)"><use href="#cloudShape"/></g>
+            <g transform="translate(670 -4500) scale(1.05)"><use href="#cloudShape"/></g>
+            <g transform="translate(300 -6200) scale(1.2)"><use href="#cloudShape"/></g>
+            <g transform="translate(760 -8200) scale(1.5)"><use href="#cloudShape"/></g>
+          </g>
+
+          <g id="runRuler" class="run-ruler" aria-hidden="true" style="display:none"></g>
+
+          <g id="floorLayer" aria-hidden="true">
+            <rect x="0" y="-160" width="1000" height="735" fill="url(#wallDots)" opacity="0.7" mask="url(#wallFadeMask)"/>
+            <rect x="0" y="575" width="1000" height="65" fill="#E8B46E"/>
+            <line x1="0" y1="575" x2="1000" y2="575" stroke="#5C3A1E" stroke-width="4"/>
+            <g stroke="#C98D4A" stroke-width="3" stroke-linecap="round">
+              <line x1="70" y1="592" x2="150" y2="592"/>
+              <line x1="250" y1="612" x2="350" y2="612"/>
+              <line x1="690" y1="597" x2="790" y2="597"/>
+              <line x1="855" y1="614" x2="930" y2="614"/>
+            </g>
+          </g>
+
+          <g id="seesawBase" aria-hidden="true">
+            <path d="M500 429 L459 558 Q500 573 541 558 Z" fill="#C27B37" stroke="#5C3A1E" stroke-width="5" stroke-linejoin="round"/>
+            <rect x="441" y="553" width="118" height="22" rx="10" fill="#A9682C" stroke="#5C3A1E" stroke-width="4"/>
+            <path d="M491 475 L482 543 M510 475 L519 543" fill="none" stroke="#E0A45D" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+          </g>
+
+          <g transform="translate(500 430)" aria-hidden="true">
+            <g id="boardRotate">
+              <rect x="-302" y="-14" width="604" height="28" rx="14" fill="#D99A4E" stroke="#5C3A1E" stroke-width="5"/>
+              <rect x="-296" y="-10" width="18" height="20" rx="8" fill="#FFD36E" stroke="#5C3A1E" stroke-width="3"/>
+              <rect x="278" y="-10" width="18" height="20" rx="8" fill="#FFD36E" stroke="#5C3A1E" stroke-width="3"/>
+              <path d="M-218 -4 H-142 M-95 -4 H17 M68 -4 H136 M170 -4 H228" fill="none" stroke="#B97732" stroke-width="3" stroke-linecap="round" opacity="0.62"/>
+              <rect x="-60" y="-2" width="120" height="7" rx="3.5" fill="#E8B46E" opacity="0.65"/>
+            </g>
+          </g>
+          <circle cx="500" cy="430" r="13" fill="#FFD36E" stroke="#5C3A1E" stroke-width="4" aria-hidden="true"/>
+          <circle cx="500" cy="430" r="4" fill="#8A5220" aria-hidden="true"/>
+
+          <g id="dropGuideGroup" class="drop-guide" aria-hidden="true">
+            <line id="dropGuideLine" stroke="#B97A37" stroke-width="3" stroke-dasharray="3 11" stroke-linecap="round"/>
+            <circle id="dropGuideDot" r="5" fill="#B97A37"/>
+            <text id="dropGuideText" class="world-text" text-anchor="middle" font-size="17" fill="#8A5220">ปล่อยจากตรงนี้</text>
+          </g>
+
+          <g id="peakGroup" class="peak-guide" opacity="0" aria-hidden="true">
+            <line id="peakLine" x1="32" x2="930" stroke="#C9802F" stroke-width="3" stroke-dasharray="7 10" stroke-linecap="round"/>
+            <text id="peakLabel" class="world-text" x="36" font-size="22" fill="#8A5220">+0.00 ม.</text>
+          </g>
+
+          <g id="speedLines" class="speed-lines" opacity="0" aria-hidden="true" stroke="#A9682C" stroke-width="4" stroke-linecap="round">
+            <line x1="-56" y1="10" x2="-56" y2="68"/>
+            <line x1="-30" y1="2" x2="-30" y2="44"/>
+            <line x1="32" y1="2" x2="32" y2="44"/>
+            <line x1="58" y1="10" x2="58" y2="68"/>
+            <line x1="-72" y1="32" x2="-72" y2="76"/>
+            <line x1="74" y1="32" x2="74" y2="76"/>
+          </g>
+
+          <g id="pompom" class="item item-pompom is-idle" role="button" tabindex="0" aria-label="pompompurin ใช้ลากหรือปุ่มลูกศรเพื่อย้ายตำแหน่ง">
+            <ellipse cx="0" cy="41" rx="38" ry="7" fill="#5C3A1E" opacity="0.13"/>
+            <g class="char-bob">
+              <g id="pompomSpin">
+                <g class="char-art" id="pompomArt">
+                  <image id="pompomImg" preserveAspectRatio="xMidYMid meet"/>
+                </g>
+              </g>
+            </g>
+            <circle class="focus-ring" id="pompomFocus" fill="none" stroke="#C9802F" stroke-width="4" stroke-dasharray="9 8"/>
+            <circle class="item-hit" id="pompomHit" fill="transparent" pointer-events="all"/>
+          </g>
+
+          <g id="pudding" class="item item-pudding is-idle" role="button" tabindex="0" aria-label="พุดดิ้ง ใช้ลากหรือปุ่มลูกศรเพื่อย้ายตำแหน่ง">
+            <ellipse cx="0" cy="38" rx="42" ry="7" fill="#5C3A1E" opacity="0.13"/>
+            <g class="char-bob">
+              <g class="char-art" id="puddingArt">
+                <image id="puddingImg" preserveAspectRatio="xMidYMid meet"/>
+              </g>
+            </g>
+            <circle class="focus-ring" id="puddingFocus" fill="none" stroke="#C9802F" stroke-width="4" stroke-dasharray="9 8"/>
+            <circle class="item-hit" id="puddingHit" fill="transparent" pointer-events="all"/>
+          </g>
+
+          <g id="burstLayer" class="burst-layer" aria-hidden="true"></g>
+        </g>
+      </svg>
+    </main>
+
+    <div class="controls">
+      <div class="size-picker" id="sizePicker" role="group" aria-label="ขนาดพุดดิ้ง">
+        <button class="size-btn" type="button" data-size="0" aria-pressed="false" style="--preview-h:27px">
+          <img src="assets/pudding/pudding.png" alt="">
+          <span class="size-name">เล็ก</span>
+          <span class="size-weight">เบา</span>
+        </button>
+        <button class="size-btn" type="button" data-size="1" aria-pressed="true" style="--preview-h:35px">
+          <img src="assets/pudding/pudding.png" alt="">
+          <span class="size-name">กลาง</span>
+          <span class="size-weight">หนัก</span>
+        </button>
+        <button class="size-btn" type="button" data-size="2" aria-pressed="false" style="--preview-h:44px">
+          <img src="assets/pudding/pudding.png" alt="">
+          <span class="size-name">ใหญ่</span>
+          <span class="size-weight">หนักมาก</span>
+        </button>
+      </div>
+      <button id="releaseBtn" class="hold-btn release-btn" type="button">ปล่อยพุดดิ้ง!</button>
+      <button id="resetBtn" class="reset-btn" type="button">เริ่มใหม่</button>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <p class="hint">ลาก pompom หรือพุดดิ้งได้อิสระ · วางพุดดิ้งฝั่งตรงข้ามจุดหมุน · โฟกัสตัวละครแล้วใช้ลูกศรเพื่อขยับ</p>
+  </div>
+
+  <div class="result" id="result" hidden>
+    <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="resultTitle" aria-describedby="resultText">
+      <div class="result-stars" id="resultStars" role="img" aria-label="ยังไม่ได้ดาว"></div>
+      <p class="result-kicker">กระโดดสูงสุดรอบนี้</p>
+      <p class="result-height"><strong id="resultHeight">0.00</strong><span>ม.</span></p>
+      <h2 id="resultTitle"></h2>
+      <p id="resultText"></p>
+      <div class="result-actions">
+        <button id="retryBtn" class="hold-btn" type="button">เล่นอีกครั้ง</button>
+        <a class="link-btn" href="index.html">กลับหน้าหลัก</a>
+      </div>
+    </div>
+  </div>
+
+<script src="sound.js"></script>
+<script src="seesaw-physics.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const P = window.SeesawPhysics;
+  const Sound = window.PompomSound;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const TAU = Math.PI * 2;
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fmt = (n, digits = 2) => Number(n).toFixed(digits);
+
+  /* ===================== ปรับแต่งตรงนี้ ===================== */
+  const CONFIG = {
+    ...P.DEFAULT_CONFIG,
+    stars: [...P.DEFAULT_STARS],
+    setupTop: 68,
+    settleFor: 0.45,
+    maxRunTime: 15,
+    pompom: {
+      radius: 46,
+      mass: 0.2,
+      art: {
+        idle: {
+          src: 'assets/idle/idle.png', fallback: null, height: 132, aspect: 459 / 500,
+        },
+        jump: {
+          src: 'assets/jump/2bb6e2f9-7ea0-4b6e-aff5-4edf89cd2ede.webp',
+          fallback: 'assets/idle/idle.png', height: 143, aspect: 1107 / 896,
+        },
+        fall: {
+          src: 'assets/fail/fail.png',
+          fallback: 'assets/idle/idle.png', height: 132, aspect: 1200 / 1182,
+        },
+      },
+    },
+    pudding: {
+      src: 'assets/pudding/pudding.png',
+      aspect: 600 / 393,
+      sizes: [
+        { label: 'เล็ก', weight: 'เบา', radius: 30, mass: 4, artHeight: 62 },
+        { label: 'กลาง', weight: 'หนัก', radius: 42, mass: 16, artHeight: 84 },
+        { label: 'ใหญ่', weight: 'หนักมาก', radius: 54, mass: 48, artHeight: 108 },
+      ],
+    },
+    defaultPose: { pomX: 250, pomY: 370, pudX: 730, pudY: 130, size: 1 },
+    shake: { max: 9, impactMin: 240 },
+  };
+  /* ========================================================== */
+
+  const el = {
+    gamePage: $('gamePage'), stage: $('stage'), scene: $('scene'), world: $('world'),
+    backLink: $('backLink'), soundCtrl: $('soundCtrl'),
+    heightText: $('heightText'), liveStars: $('liveStars'), starGoal: $('starGoal'),
+    goal1: $('goal1'), goal2: $('goal2'), goal3: $('goal3'),
+    boardRotate: $('boardRotate'),
+    farClouds: $('farClouds'), nearClouds: $('nearClouds'), runRuler: $('runRuler'),
+    dropGroup: $('dropGuideGroup'), dropLine: $('dropGuideLine'),
+    dropDot: $('dropGuideDot'), dropText: $('dropGuideText'),
+    peakGroup: $('peakGroup'), peakLine: $('peakLine'), peakLabel: $('peakLabel'),
+    speedLines: $('speedLines'), burstLayer: $('burstLayer'),
+    pompomGroup: $('pompom'), puddingGroup: $('pudding'),
+    pompomImg: $('pompomImg'), puddingImg: $('puddingImg'),
+    pompomSpin: $('pompomSpin'), pompomArt: $('pompomArt'), puddingArt: $('puddingArt'),
+    pompomHit: $('pompomHit'), puddingHit: $('puddingHit'),
+    pompomFocus: $('pompomFocus'), puddingFocus: $('puddingFocus'),
+    sizePicker: $('sizePicker'), releaseBtn: $('releaseBtn'), resetBtn: $('resetBtn'),
+    status: $('status'), result: $('result'), resultStars: $('resultStars'),
+    resultHeight: $('resultHeight'), resultTitle: $('resultTitle'), resultText: $('resultText'),
+    retryBtn: $('retryBtn'),
+  };
+  const sizeBtns = [...el.sizePicker.querySelectorAll('.size-btn')];
+  const itemEls = { pompom: el.pompomGroup, pudding: el.puddingGroup };
+  const hitEls = { pompom: el.pompomHit, pudding: el.puddingHit };
+  const focusEls = { pompom: el.pompomFocus, pudding: el.puddingFocus };
+  let phase = 'setup';
+  let selectedSize = CONFIG.defaultPose.size;
+  let setupPose = {
+    pompom: { x: CONFIG.defaultPose.pomX, y: CONFIG.defaultPose.pomY },
+    pudding: { x: CONFIG.defaultPose.pudX, y: CONFIG.defaultPose.pudY },
+  };
+  let lastRun = null;
+  let world = null;
+  let drag = null;
+  let cameraTop = 0;
+  let shakeAmount = 0;
+  let accumulator = 0;
+  let quietFor = 0;
+  let lastFrame = 0;
+  let lastBurstAt = 0;
+  let lastThudAt = 0;
+  let currentPeakMeters = 0;
+  let shownHeight = -1;
+  let shownStars = -1;
+  let shakeSeed = 1;
+  let lastRunBottom = 0;
+  let pompomMood = 'idle';
+  let pompomSpin = 0;
+  let pompomSpinDir = 1;
+  let pompomLaunched = false;
+  const squashTimers = {};
+
+  /* ---------- star helpers: same SVG + colours as wheel.html ---------- */
+  const STAR_PATH = 'M12 2.4l3 6.2 6.8.9-5 4.7 1.3 6.7L12 17.6l-6.1 3.3 1.3-6.7-5-4.7 6.8-.9z';
+  function starMarkup(on, delayMs = 0) {
+    const style = delayMs ? ` style="animation-delay:${delayMs}ms"` : '';
+    return `<svg class="star-svg${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"${style}><path d="${STAR_PATH}"/></svg>`;
+  }
+  function paintStars(container, count, announce = true) {
+    container.innerHTML = [0, 1, 2].map((i) =>
+      starMarkup(i < count, i * 80)).join('');
+    container.setAttribute('aria-label', count ? `ได้ ${count} ดาว` : 'ยังไม่ได้ดาว');
+    if (announce) container.setAttribute('role', 'img');
+  }
+  function updateStarsInDemo() {
+    el.goal1.textContent = Number.isInteger(CONFIG.stars[0]) ? CONFIG.stars[0] : fmt(CONFIG.stars[0], 1);
+    el.goal2.textContent = Number.isInteger(CONFIG.stars[1]) ? CONFIG.stars[1] : fmt(CONFIG.stars[1], 1);
+    el.goal3.textContent = Number.isInteger(CONFIG.stars[2]) ? CONFIG.stars[2] : fmt(CONFIG.stars[2], 1);
+    el.starGoal.setAttribute('aria-label',
+      `เกณฑ์ดาว: หนึ่งดาว ${el.goal1.textContent} เมตร สองดาว ${el.goal2.textContent} เมตร สามดาว ${el.goal3.textContent} เมตร`);
+  }
+
+  /* ---------- art loading: each sprite keeps its own aspect ---------- */
+  function loadAspect(spec, fallbackSrc) {
+    const src = spec.src;
+    const probe = new Image();
+    probe.onload = () => {
+      if (probe.naturalWidth && probe.naturalHeight) {
+        spec.aspect = probe.naturalWidth / probe.naturalHeight;
+        layoutArt();
+      }
+    };
+    probe.onerror = () => {
+      if (fallbackSrc && src !== fallbackSrc) {
+        spec.src = fallbackSrc;
+        loadAspect(spec, null);
+      }
+    };
+    probe.src = src;
+  }
+
+  function setImageBox(image, h, r, aspect) {
+    const w = h * aspect;
+    image.setAttribute('x', fmt(-w / 2, 2));
+    image.setAttribute('y', fmt(r - h, 2));
+    image.setAttribute('width', fmt(w, 2));
+    image.setAttribute('height', fmt(h, 2));
+    return w;
+  }
+
+  function applyPompomArt() {
+    const spec = CONFIG.pompom.art[pompomMood] || CONFIG.pompom.art.idle;
+    el.pompomImg.setAttribute('href', spec.src);
+    setImageBox(el.pompomImg, spec.height, CONFIG.pompom.radius, spec.aspect);
+  }
+
+  function layoutArt() {
+    const size = CONFIG.pudding.sizes[selectedSize];
+    applyPompomArt();
+    el.puddingImg.setAttribute('href', CONFIG.pudding.src);
+    const pudW = setImageBox(el.puddingImg, size.artHeight, size.radius, CONFIG.pudding.aspect);
+    el.puddingGroup.dataset.artWidth = pudW;
+    updateHitRadii();
+  }
+
+  function updateHitRadii() {
+    const scale = Math.max(0.01, el.scene.getBoundingClientRect().width / 1000);
+    const minHalf = 25 / scale;
+    const idle = CONFIG.pompom.art.idle;
+    const size = CONFIG.pudding.sizes[selectedSize];
+    const half = {
+      pompom: Math.max(
+        CONFIG.pompom.radius * 1.16,
+        (idle.height * idle.aspect) / 2,
+        idle.height - CONFIG.pompom.radius,
+        minHalf,
+      ),
+      pudding: Math.max(
+        size.radius * 1.16,
+        Number(el.puddingGroup.dataset.artWidth || 0) / 2,
+        size.artHeight - size.radius,
+        minHalf,
+      ),
+    };
+    for (const id of ['pompom', 'pudding']) {
+      hitEls[id].setAttribute('r', fmt(half[id], 2));
+      focusEls[id].setAttribute('r', fmt(half[id] + 8, 2));
+    }
+  }
+
+  function resetPompomVisual() {
+    pompomMood = 'idle';
+    pompomSpin = 0;
+    pompomSpinDir = 1;
+    pompomLaunched = false;
+    el.pompomSpin.removeAttribute('transform');
+    applyPompomArt();
+  }
+
+  function setPompomMood(next, body) {
+    if (next === pompomMood) return;
+    pompomMood = next;
+    if (next === 'fall') {
+      // Keep the same tumble direction through a bounce unless the motion
+      // clearly sends pom pom the other way.
+      pompomSpinDir = Math.abs(body.vx) > 45 ? Math.sign(body.vx) : pompomSpinDir || 1;
+    } else {
+      pompomSpin = 0;
+    }
+    applyPompomArt();
+  }
+
+  function updatePompomVisual(body, dt) {
+    let next = pompomMood;
+    if (phase === 'setup') next = 'idle';
+    else if (phase === 'running') {
+      if (pompomMood === 'idle' && body.vy < -80) {
+        // The happy jump frame belongs to the first launch only.
+        next = 'jump';
+        pompomLaunched = true;
+      } else if (pompomLaunched && pompomMood === 'jump' && body.vy > 80) {
+        // Once it has fallen, later rebounds keep the fail frame.
+        next = 'fall';
+      }
+    }
+    setPompomMood(next, body);
+
+    if (!reducedMotion && phase === 'running' && pompomMood === 'fall' && body.vy > 0) {
+      const speed = Math.hypot(body.vx, body.vy);
+      pompomSpin += pompomSpinDir * (2.6 + Math.min(2.8, speed / 700)) * dt;
+    }
+    if (pompomMood === 'fall' && pompomSpin !== 0) {
+      el.pompomSpin.setAttribute('transform',
+        `rotate(${fmt((pompomSpin * 180) / Math.PI, 2)} 0 -18)`);
+    } else {
+      el.pompomSpin.removeAttribute('transform');
+    }
+  }
+
+  /* ---------- setup pose / controls ---------- */
+  function radiusOf(id) {
+    return id === 'pompom' ? CONFIG.pompom.radius : CONFIG.pudding.sizes[selectedSize].radius;
+  }
+
+  function clampSetupPose(id) {
+    const p = setupPose[id];
+    const r = radiusOf(id);
+    p.x = clamp(p.x, CONFIG.leftX + r, CONFIG.rightX - r);
+    p.y = clamp(p.y, CONFIG.setupTop + r, CONFIG.floorY - r);
+  }
+
+  function resetSetupPose() {
+    resetPompomVisual();
+    setupPose = {
+      pompom: { x: CONFIG.defaultPose.pomX, y: CONFIG.defaultPose.pomY },
+      pudding: { x: CONFIG.defaultPose.pudX, y: CONFIG.defaultPose.pudY },
+    };
+    selectedSize = CONFIG.defaultPose.size;
+    for (const id of ['pompom', 'pudding']) clampSetupPose(id);
+    syncSizeButtons();
+    layoutArt();
+    updateItemAria();
+  }
+
+  function syncSizeButtons() {
+    sizeBtns.forEach((btn) => {
+      const index = Number(btn.dataset.size);
+      const on = index === selectedSize;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.disabled = phase !== 'setup';
+    });
+  }
+
+  function syncControls() {
+    const isSetup = phase === 'setup';
+    el.releaseBtn.disabled = !isSetup;
+    el.releaseBtn.textContent = phase === 'running' ? 'กำลังปล่อย…' : 'ปล่อยพุดดิ้ง!';
+    el.resetBtn.disabled = false;
+    syncSizeButtons();
+    for (const id of ['pompom', 'pudding']) {
+      const node = itemEls[id];
+      node.classList.toggle('is-idle', isSetup);
+      node.classList.toggle('is-locked', !isSetup);
+      node.setAttribute('tabindex', isSetup ? '0' : '-1');
+      node.setAttribute('aria-disabled', String(!isSetup));
+    }
+    el.gamePage.dataset.phase = phase;
+  }
+
+  function setLive(heightMeters) {
+    const stars = P.starsForHeight(heightMeters, CONFIG.stars);
+    if (fmt(heightMeters, 2) !== fmt(shownHeight, 2)) {
+      shownHeight = heightMeters;
+      el.heightText.textContent = fmt(heightMeters, 2);
+    }
+    if (stars !== shownStars) {
+      shownStars = stars;
+      paintStars(el.liveStars, stars);
+    }
+  }
+
+  function setSetupHud() {
+    shownHeight = 0;
+    shownStars = 0;
+    el.heightText.textContent = '0.00';
+    paintStars(el.liveStars, 0);
+  }
+
+  /* ---------- drawing ---------- */
+  function viewFor(id) {
+    if (world && phase !== 'setup') {
+      const b = world.bodies.find((body) => body.id === id);
+      return { x: b.x, y: b.y, radius: b.radius, vx: b.vx, vy: b.vy };
+    }
+    return { ...setupPose[id], radius: radiusOf(id), vx: 0, vy: 0 };
+  }
+
+  function currentBoardAngle() {
+    return world && phase !== 'setup' ? world.board.angle : 0;
+  }
+
+  function updateDropGuide(pud) {
+    if (phase !== 'setup') {
+      el.dropGroup.style.display = 'none';
+      return;
+    }
+    const boardSurface = CONFIG.pivotY - CONFIG.halfThickness;
+    const x = setupPose.pudding.x;
+    const bottom = pud.y + pud.radius;
+    const onBoardSpan = Math.abs(x - CONFIG.pivotX) <= CONFIG.halfLength;
+    let target = CONFIG.floorY;
+    if (onBoardSpan && bottom <= boardSurface) target = boardSurface;
+    const start = bottom + 8;
+    if (target - start < 12) {
+      el.dropGroup.style.display = 'none';
+      return;
+    }
+    el.dropGroup.style.display = '';
+    el.dropLine.setAttribute('x1', fmt(x, 1));
+    el.dropLine.setAttribute('y1', fmt(start, 1));
+    el.dropLine.setAttribute('x2', fmt(x, 1));
+    el.dropLine.setAttribute('y2', fmt(target - 5, 1));
+    el.dropDot.setAttribute('cx', fmt(x, 1));
+    el.dropDot.setAttribute('cy', fmt(target - 2, 1));
+    el.dropText.setAttribute('x', fmt(clamp(x, 95, 905), 1));
+    el.dropText.setAttribute('y', fmt(Math.max(start + 21, target - 22), 1));
+  }
+
+  function renderScene(now, dt = 0) {
+    const pom = viewFor('pompom');
+    const pud = viewFor('pudding');
+    updatePompomVisual(pom, dt);
+    const angle = currentBoardAngle();
+    el.pompomGroup.setAttribute('transform', `translate(${fmt(pom.x, 2)} ${fmt(pom.y, 2)})`);
+    el.puddingGroup.setAttribute('transform', `translate(${fmt(pud.x, 2)} ${fmt(pud.y, 2)})`);
+    el.boardRotate.setAttribute('transform', `rotate(${fmt((angle * 180) / Math.PI, 2)})`);
+    updateDropGuide(pud);
+
+    const shakeX = reducedMotion ? 0 : Math.sin(now * 0.043 + shakeSeed) * shakeAmount;
+    const shakeY = reducedMotion ? 0 : Math.cos(now * 0.037 + shakeSeed * 1.7) * shakeAmount * 0.7;
+    el.world.setAttribute('transform', `translate(${fmt(shakeX, 2)} ${fmt(-cameraTop + shakeY, 2)})`);
+    if (el.farClouds) {
+      el.farClouds.setAttribute('transform', `translate(0 ${fmt(cameraTop * 0.35, 2)})`);
+    }
+
+    if (world && phase !== 'setup') {
+      const height = world.heightMeters('pompom');
+      if (height > 0.005) {
+        const peakY = lastRunBottom - world.riseOf('pompom');
+        el.peakGroup.setAttribute('opacity', '1');
+        el.peakLine.setAttribute('y1', fmt(peakY, 2));
+        el.peakLine.setAttribute('y2', fmt(peakY, 2));
+        el.peakLabel.setAttribute('y', fmt(peakY - 10, 2));
+        el.peakLabel.textContent = `+${fmt(height, 2)} ม.`;
+      } else {
+        el.peakGroup.setAttribute('opacity', '0');
+      }
+    } else {
+      el.peakGroup.setAttribute('opacity', '0');
+    }
+
+    const speed = world && phase === 'running' ? Math.hypot(world.bodies[0].vx, world.bodies[0].vy) : 0;
+    const showLines = !reducedMotion && phase === 'running' && speed > 650;
+    el.speedLines.setAttribute('opacity', showLines ? '0.55' : '0');
+    if (showLines) el.speedLines.setAttribute('transform', `translate(${fmt(pom.x, 1)} ${fmt(pom.y, 1)})`);
+  }
+
+  /* ---------- camera, shake and effects ---------- */
+  function updateCamera(dt) {
+    if (phase === 'running' && world) {
+      const p = world.bodies[0];
+      const top = p.y - p.radius;
+      const lead = Math.max(0, -p.vy) * 0.06;
+      const target = Math.min(0, top - 86 - lead);
+      cameraTop += (target - cameraTop) * (1 - Math.exp(-dt * 16));
+      if (p.y - p.radius - cameraTop < 24) cameraTop = p.y - p.radius - 24;
+    } else if (phase === 'setup') {
+      cameraTop += (0 - cameraTop) * (1 - Math.exp(-dt * 16));
+      if (Math.abs(cameraTop) < 0.05) cameraTop = 0;
+    }
+  }
+
+  function svgEl(tag, attrs, parent) {
+    const node = document.createElementNS(SVG_NS, tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  function buildRuler() {
+    el.runRuler.replaceChildren();
+    el.runRuler.style.display = 'none';
+    if (!lastRun) return;
+    const baseline = lastRun.pompom.y + CONFIG.pompom.radius;
+    const maxMetres = Math.max(48, ...CONFIG.stars.map((v) => Math.ceil(v)));
+    const marks = new Set();
+    for (let m = 2; m <= maxMetres; m += 2) marks.add(m);
+    for (const threshold of CONFIG.stars) if (threshold <= maxMetres) marks.add(threshold);
+    const lineTop = baseline - maxMetres * P.PIXELS_PER_METER - 34;
+    svgEl('line', {
+      x1: 956, y1: lineTop, x2: 956, y2: baseline + 4,
+      stroke: '#C9A36B', 'stroke-width': 2.5, 'stroke-dasharray': '2 9', 'stroke-linecap': 'round',
+    }, el.runRuler);
+    for (const m of [...marks].sort((a, b) => a - b)) {
+      const y = baseline - m * P.PIXELS_PER_METER;
+      const important = CONFIG.stars.includes(m);
+      svgEl('line', {
+        x1: important ? 937 : 948, y1: y, x2: 968, y2: y,
+        stroke: important ? '#C9802F' : '#C9A36B', 'stroke-width': important ? 3.5 : 2, 'stroke-linecap': 'round',
+      }, el.runRuler);
+      const label = svgEl('text', {
+        x: 929, y: y + 5, 'text-anchor': 'end', 'font-size': important ? 18 : 15,
+        fill: important ? '#8A5220' : '#A27B4E', opacity: important ? 1 : 0.72,
+      }, el.runRuler);
+      label.setAttribute('class', 'world-text');
+      label.textContent = `${important ? '★ ' : '+'}${m} ม.`;
+    }
+  }
+
+  function burstPosition(ev) {
+    const ids = [ev.a, ev.b];
+    for (const id of ids) {
+      if (id === 'pompom' || id === 'pudding') {
+        const body = world.bodies.find((b) => b.id === id);
+        if (body) return { x: body.x, y: body.y + body.radius * 0.45 };
+      }
+    }
+    const side = world.board.angle >= 0 ? 1 : -1;
+    return { x: CONFIG.pivotX + side * 235, y: CONFIG.pivotY + Math.sin(world.board.angle) * 235 };
+  }
+
+  function spawnBurst(x, y, power) {
+    if (reducedMotion) return;
+    lastBurstAt = performance.now();
+    const g = svgEl('g', { transform: `translate(${fmt(x, 1)} ${fmt(y, 1)})` });
+    const inner = svgEl('g', {}, g);
+    inner.setAttribute('class', 'burst-parts');
+    const n = 5 + Math.floor(power * 4);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + (i % 2) * 0.35;
+      const dist = 36 + (i % 3) * 15;
+      svgEl('circle', {
+        cx: fmt(Math.cos(a) * dist, 1), cy: fmt(Math.sin(a) * dist, 1),
+        r: fmt(4 + power * 5 + (i % 2) * 2, 1), fill: i % 2 ? '#FFD36E' : '#FFFDF5',
+        stroke: '#8A5220', 'stroke-width': 2.5, opacity: 0.9,
+      }, inner);
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU + 0.3;
+      const r1 = 28 + power * 9;
+      const r2 = r1 + 24 + power * 28;
+      svgEl('line', {
+        x1: fmt(Math.cos(a) * r1, 1), y1: fmt(Math.sin(a) * r1, 1),
+        x2: fmt(Math.cos(a) * r2, 1), y2: fmt(Math.sin(a) * r2, 1),
+        stroke: '#C9802F', 'stroke-width': 4, 'stroke-linecap': 'round',
+      }, inner);
+    }
+    el.burstLayer.appendChild(g);
+    while (el.burstLayer.children.length > 9) el.burstLayer.firstElementChild.remove();
+    setTimeout(() => g.remove(), 650);
+  }
+
+  function squash(id) {
+    const node = itemEls[id];
+    if (!node) return;
+    node.classList.remove('is-squashed');
+    void node.getBoundingClientRect();
+    node.classList.add('is-squashed');
+    clearTimeout(squashTimers[id]);
+    squashTimers[id] = setTimeout(() => node.classList.remove('is-squashed'), 330);
+  }
+
+  function handleImpacts(impacts) {
+    if (!impacts.length) return;
+    let best = null;
+    for (const ev of impacts) if (!best || ev.speed > best.speed) best = ev;
+    if (!best || best.speed < 160) return;
+    shakeSeed = (shakeSeed + 1.7) % 100;
+    const power = clamp((best.speed - 160) / 1500, 0.12, 1);
+    const pos = burstPosition(best);
+    const now = performance.now();
+    if (!reducedMotion) {
+      shakeAmount = Math.max(shakeAmount, Math.min(CONFIG.shake.max, best.speed / 110));
+      if (now - lastBurstAt > 65) spawnBurst(pos.x, pos.y, power);
+      for (const id of [best.a, best.b]) if (id === 'pompom' || id === 'pudding') squash(id);
+    }
+    if (now - lastThudAt > 115) {
+      lastThudAt = now;
+      Sound.thud();
+    }
+  }
+
+  function clearEffects() {
+    el.burstLayer.replaceChildren();
+    el.speedLines.setAttribute('opacity', '0');
+    shakeAmount = 0;
+    el.peakGroup.setAttribute('opacity', '0');
+    for (const id of ['pompom', 'pudding']) itemEls[id].classList.remove('is-squashed');
+  }
+
+  /* ---------- run lifecycle ---------- */
+  function startRun() {
+    if (phase !== 'setup') return;
+    cancelDrag();
+    lastRun = {
+      selectedSize,
+      pompom: { ...setupPose.pompom },
+      pudding: { ...setupPose.pudding },
+    };
+    lastRunBottom = lastRun.pompom.y + CONFIG.pompom.radius;
+    const size = CONFIG.pudding.sizes[selectedSize];
+    world = P.createWorld({
+      ...CONFIG,
+      bodies: [
+        { id: 'pompom', x: lastRun.pompom.x, y: lastRun.pompom.y, radius: CONFIG.pompom.radius, mass: CONFIG.pompom.mass },
+        { id: 'pudding', x: lastRun.pudding.x, y: lastRun.pudding.y, radius: size.radius, mass: size.mass },
+      ],
+    });
+    phase = 'running';
+    resetPompomVisual();
+    accumulator = 0;
+    quietFor = 0;
+    cameraTop = 0;
+    currentPeakMeters = 0;
+    setSetupHud();
+    buildRuler();
+    el.runRuler.style.display = '';
+    clearEffects();
+    el.status.textContent = '';
+    syncControls();
+  }
+
+  function finishRun() {
+    if (phase !== 'running' || !world) return;
+    phase = 'result';
+    cancelDrag();
+    syncControls();
+    const height = world.heightMeters('pompom');
+    const stars = P.starsForHeight(height, CONFIG.stars);
+    setLive(height);
+    el.resultHeight.textContent = fmt(height, 2);
+    paintStars(el.resultStars, stars);
+    const titles = ['ลองใหม่อีกทีนะ', 'เกือบสุดแล้ว!', 'เก่งมาก!', 'สุดยอดไปเลย~!'];
+    el.resultTitle.textContent = titles[stars];
+    if (stars === 3) {
+      el.resultText.textContent = 'ครบ 3 ดาวแล้ว! ลองจัดวางแบบใหม่ให้สูงกว่านี้ก็ได้นะ';
+    } else {
+      const need = Math.max(0, CONFIG.stars[stars] - height);
+      el.resultText.textContent = stars === 0
+        ? `ยังไม่ผ่านเกณฑ์ดาวแรก — อีก ${fmt(need, 2)} ม. จะได้ 1 ดาว`
+        : `อีก ${fmt(need, 2)} ม. จะได้ ${stars + 1} ดาว ลองขยับตำแหน่งหรือเปลี่ยนขนาดดูนะ`;
+    }
+    el.status.textContent = `สูงสุด ${fmt(height, 2)} เมตร ได้ ${stars} ดาว`;
+    el.peakLabel.textContent = `+${fmt(height, 2)} ม.`;
+    el.result.hidden = false;
+    el.gamePage.inert = true;
+    el.backLink.inert = true;
+    el.soundCtrl.inert = true;
+    el.retryBtn.focus({ preventScroll: true });
+    if (stars >= 2) Sound.chime();
+    else Sound.pop();
+  }
+
+  function closeResult() {
+    if (phase !== 'result') return;
+    el.result.hidden = true;
+    el.gamePage.inert = false;
+    el.backLink.inert = false;
+    el.soundCtrl.inert = false;
+    phase = 'setup';
+    world = null;
+    selectedSize = lastRun.selectedSize;
+    setupPose = {
+      pompom: { ...lastRun.pompom },
+      pudding: { ...lastRun.pudding },
+    };
+    for (const id of ['pompom', 'pudding']) clampSetupPose(id);
+    resetPompomVisual();
+    layoutArt();
+    updateItemAria();
+    el.runRuler.style.display = 'none';
+    cameraTop = 0;
+    accumulator = 0;
+    quietFor = 0;
+    clearEffects();
+    setSetupHud();
+    el.status.textContent = 'ลองขยับตำแหน่งแล้วปล่อยอีกครั้งนะ';
+    syncControls();
+    el.releaseBtn.focus({ preventScroll: true });
+  }
+
+  function resetGame() {
+    cancelDrag();
+    if (!el.result.hidden) {
+      el.result.hidden = true;
+      el.gamePage.inert = false;
+      el.backLink.inert = false;
+      el.soundCtrl.inert = false;
+    }
+    phase = 'setup';
+    world = null;
+    lastRun = null;
+    cameraTop = 0;
+    accumulator = 0;
+    quietFor = 0;
+    resetSetupPose();
+    el.runRuler.style.display = 'none';
+    clearEffects();
+    setSetupHud();
+    el.status.textContent = 'เริ่มใหม่แล้ว — ลากทั้งสองตัววางตรงไหนก็ได้เลย';
+    syncControls();
+    el.releaseBtn.focus({ preventScroll: true });
+  }
+
+  /* ---------- pointer dragging + keyboard nudging ---------- */
+  function svgPoint(evt) {
+    const pt = el.scene.createSVGPoint();
+    pt.x = evt.clientX;
+    pt.y = evt.clientY;
+    const ctm = el.scene.getScreenCTM();
+    return ctm ? pt.matrixTransform(ctm.inverse()) : { x: 0, y: 0 };
+  }
+
+  function beginDrag(id, evt) {
+    if (phase !== 'setup' || drag) return;
+    if (evt.pointerType === 'mouse' && evt.button !== 0) return;
+    evt.preventDefault();
+    const p = svgPoint(evt);
+    drag = {
+      id, pointerId: evt.pointerId,
+      offsetX: p.x - setupPose[id].x, offsetY: p.y - setupPose[id].y,
+      moved: false,
+      captureEl: evt.currentTarget.querySelector('.item-hit'),
+    };
+    itemEls[id].classList.add('is-dragging');
+    // Put the grabbed character on top when the two images overlap.
+    el.burstLayer.parentNode.insertBefore(itemEls[id], el.burstLayer);
+    try { drag.captureEl.setPointerCapture(evt.pointerId); } catch (_) { /* pointer capture is optional */ }
+    try { itemEls[id].focus({ preventScroll: true }); } catch (_) { /* SVG focus */ }
+    Sound.ensure();
+  }
+
+  function moveDrag(evt) {
+    if (!drag || evt.pointerId !== drag.pointerId || phase !== 'setup') return;
+    evt.preventDefault();
+    const p = svgPoint(evt);
+    setupPose[drag.id].x = p.x - drag.offsetX;
+    setupPose[drag.id].y = p.y - drag.offsetY;
+    drag.moved = true;
+    clampSetupPose(drag.id);
+    renderScene(performance.now());
+  }
+
+  function endDrag(evt, cancelled = false) {
+    if (!drag || (evt && evt.pointerId !== drag.pointerId)) return;
+    const current = drag;
+    try { current.captureEl.releasePointerCapture(current.pointerId); } catch (_) { /* already released */ }
+    itemEls[current.id].classList.remove('is-dragging');
+    if (current.moved && !cancelled) Sound.pop();
+    drag = null;
+    clampSetupPose(current.id);
+    renderScene(performance.now());
+    updateItemAria();
+  }
+
+  function cancelDrag() {
+    if (!drag) return;
+    endDrag({ pointerId: drag.pointerId }, true);
+  }
+
+  function updateItemAria() {
+    for (const id of ['pompom', 'pudding']) {
+      const label = id === 'pompom' ? 'pompompurin' : 'พุดดิ้ง';
+      const p = setupPose[id];
+      const side = p.x < CONFIG.pivotX ? 'ซ้าย' : p.x > CONFIG.pivotX ? 'ขวา' : 'กลาง';
+      itemEls[id].setAttribute('aria-label',
+        `${label} อยู่ฝั่ง${side}ของจุดหมุน ใช้ลากหรือปุ่มลูกศรเพื่อย้ายตำแหน่ง`);
+    }
+  }
+
+  for (const id of ['pompom', 'pudding']) {
+    const node = itemEls[id];
+    node.addEventListener('pointerdown', (evt) => beginDrag(id, evt));
+    node.addEventListener('keydown', (evt) => {
+      if (phase !== 'setup') return;
+      const step = evt.shiftKey ? 36 : 9;
+      let dx = 0, dy = 0;
+      if (evt.key === 'ArrowLeft') dx = -step;
+      else if (evt.key === 'ArrowRight') dx = step;
+      else if (evt.key === 'ArrowUp') dy = -step;
+      else if (evt.key === 'ArrowDown') dy = step;
+      else return;
+      evt.preventDefault();
+      cancelDrag();
+      setupPose[id].x += dx;
+      setupPose[id].y += dy;
+      clampSetupPose(id);
+      renderScene(performance.now());
+      updateItemAria();
+    });
+  }
+  window.addEventListener('pointermove', moveDrag, { passive: false });
+  window.addEventListener('pointerup', (evt) => endDrag(evt, false));
+  window.addEventListener('pointercancel', (evt) => endDrag(evt, true));
+  // Safari occasionally decides to pan from a touch inside an SVG before it
+  // respects touch-action, so keep the gesture for the active drag.
+  window.addEventListener('touchmove', (evt) => {
+    if (drag && phase === 'setup') evt.preventDefault();
+  }, { passive: false });
+
+  /* ---------- buttons, size picker, modal focus ---------- */
+  for (const btn of sizeBtns) {
+    btn.addEventListener('click', () => {
+      if (phase !== 'setup') return;
+      const next = Number(btn.dataset.size);
+      if (next === selectedSize) return;
+      selectedSize = next;
+      clampSetupPose('pudding');
+      syncSizeButtons();
+      layoutArt();
+      updateItemAria();
+      renderScene(performance.now());
+      Sound.pop();
+    });
+  }
+  el.releaseBtn.addEventListener('click', () => {
+    Sound.ensure();
+    Sound.pop();
+    startRun();
+  });
+  el.resetBtn.addEventListener('click', () => {
+    Sound.ensure();
+    Sound.pop();
+    resetGame();
+  });
+  el.retryBtn.addEventListener('click', closeResult);
+
+  el.result.addEventListener('keydown', (evt) => {
+    if (evt.key !== 'Tab') return;
+    const focusables = [...el.result.querySelectorAll('button:not(:disabled), a[href]')];
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (evt.shiftKey && document.activeElement === first) { evt.preventDefault(); last.focus(); }
+    else if (!evt.shiftKey && document.activeElement === last) { evt.preventDefault(); first.focus(); }
+  });
+
+  /* ---------- main loop ---------- */
+  function updateEffects(dt) {
+    shakeAmount *= Math.exp(-dt * 10);
+    if (shakeAmount < 0.02) shakeAmount = 0;
+  }
+
+  function frame(now) {
+    if (!lastFrame) lastFrame = now;
+    const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+
+    if (phase === 'running' && world) {
+      accumulator += dt;
+      const step = CONFIG.fixedDt;
+      let guard = 0;
+      while (accumulator >= step && guard < 16 && phase === 'running') {
+        const impacts = world.step(step);
+        handleImpacts(impacts);
+        accumulator -= step;
+        guard++;
+        quietFor = world.isQuiet() ? quietFor + step : 0;
+        currentPeakMeters = world.heightMeters('pompom');
+        setLive(currentPeakMeters);
+        if ((world.time > 1.2 && quietFor >= CONFIG.settleFor) || world.time >= CONFIG.maxRunTime) {
+          finishRun();
+        }
+      }
+      if (guard === 16) accumulator = 0;
+    }
+
+    updateCamera(dt);
+    updateEffects(dt);
+    renderScene(now, dt);
+    requestAnimationFrame(frame);
+  }
+
+  function onResize() {
+    updateHitRadii();
+  }
+  window.addEventListener('resize', onResize);
+  if ('ResizeObserver' in window) new ResizeObserver(onResize).observe(el.stage);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) lastFrame = 0; });
+
+  /* ---------- boot ---------- */
+  updateStarsInDemo();
+  updateItemAria();
+  loadAspect(CONFIG.pompom.art.idle, null);
+  loadAspect(CONFIG.pompom.art.jump, CONFIG.pompom.art.idle.src);
+  loadAspect(CONFIG.pompom.art.fall, CONFIG.pompom.art.idle.src);
+  loadAspect(CONFIG.pudding, null);
+  layoutArt();
+  resetSetupPose();
+  syncControls();
+  setSetupHud();
+  el.runRuler.style.display = 'none';
+  el.dropGroup.style.display = '';
+  Sound.bindControl();
+  Sound.bindNavSounds();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
