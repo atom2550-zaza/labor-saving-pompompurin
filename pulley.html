@@ -27,8 +27,18 @@
     50% { opacity: 1; transform: scale(1.1) rotate(25deg); }
   }
 
+  /* idle breathing runs in CSS so the JS loop can sleep while nothing moves
+     (pivot = feet of the character box: x 640 + 260/2, ground y 720) */
+  #charImages { transform-origin: 770px 720px; }
+  .stage.idle #charImages { animation: breathe 2.6s ease-in-out infinite; }
+  @keyframes breathe {
+    0%, 100% { transform: scale(1, 1); }
+    50% { transform: scale(1, 1.012); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .stage.done .star { animation: none; opacity: 1; }
+    .stage.idle #charImages { animation: none; }
   }
 </style>
 </head>
@@ -51,7 +61,7 @@
   </div>
 
   <header>
-    <h1>ช่วย pompom ยกพุดดิ้ง<span class="nowrap">หน่อยน้า~ <img class="title-pudding" src="assets/pudding/pudding.png" alt=""></span></h1>
+    <h1>ช่วย pompom ยกพุดดิ้ง<span class="nowrap">หน่อยน้า~ <img class="title-pudding" src="assets/pudding/pudding.webp" width="600" height="393" alt=""></span></h1>
     <p>กดปุ่มค้างไว้เป็นกำลังใจให้ดึงเชือก ถ้าหนักไปก็เพิ่มรอกให้ pompom หน่อยนะ</p>
   </header>
 
@@ -137,7 +147,7 @@
         <g id="charPlaceholder">
           <rect id="phBox" rx="24" fill="#FFF3CC" stroke="#C9802F" stroke-width="3" stroke-dasharray="10 8"/>
           <text id="phText1" text-anchor="middle" font-family="Mali, sans-serif" font-size="20" font-weight="700" fill="#8A5220">ใส่รูปตัวละคร</text>
-          <text id="phText2" text-anchor="middle" font-family="Mali, sans-serif" font-size="14" fill="#8A5220">assets/pull/frame-0.png</text>
+          <text id="phText2" text-anchor="middle" font-family="Mali, sans-serif" font-size="14" fill="#8A5220">assets/pull/frame-0.webp</text>
         </g>
         <g id="charImages"></g>
       </g>
@@ -198,14 +208,14 @@
   // frame ท่าดึง (อยู่ใน assets/pull/)
   // hand = จุดที่จับเชือก เป็นสัดส่วนของรูป (u: 0 = ซ้ายสุด, 1 = ขวาสุด / v: 0 = บนสุด, 1 = ล่างสุด)
   const PULL_FRAMES = [
-    { src: 'assets/pull/frame-0.png', hand: { u: 0.135, v: 0.28 } },
-    { src: 'assets/pull/frame-1.png', hand: { u: 0.157, v: 0.27 } },
-    { src: 'assets/pull/frame-2.png', hand: { u: 0.125, v: 0.28 } },
-    { src: 'assets/pull/frame-3.png', hand: { u: 0.13,  v: 0.32 } },
-    { src: 'assets/pull/frame-4.png', hand: { u: 0.21,  v: 0.33 } },
-    { src: 'assets/pull/frame-5.png', hand: { u: 0.125, v: 0.33 } },
-    { src: 'assets/pull/frame-6.png', hand: { u: 0.178, v: 0.30 } },
-    { src: 'assets/pull/frame-7.png', hand: { u: 0.109, v: 0.32 } },
+    { src: 'assets/pull/frame-0.webp', hand: { u: 0.135, v: 0.28 } },
+    { src: 'assets/pull/frame-1.webp', hand: { u: 0.157, v: 0.27 } },
+    { src: 'assets/pull/frame-2.webp', hand: { u: 0.125, v: 0.28 } },
+    { src: 'assets/pull/frame-3.webp', hand: { u: 0.13,  v: 0.32 } },
+    { src: 'assets/pull/frame-4.webp', hand: { u: 0.21,  v: 0.33 } },
+    { src: 'assets/pull/frame-5.webp', hand: { u: 0.125, v: 0.33 } },
+    { src: 'assets/pull/frame-6.webp', hand: { u: 0.178, v: 0.30 } },
+    { src: 'assets/pull/frame-7.webp', hand: { u: 0.109, v: 0.32 } },
   ];
 
   const CONFIG = {
@@ -222,7 +232,7 @@
     pulleys: { min: 1, max: 6, start: 1 },
     // พุดดิ้ง: รูป + จุดผูกเชือกที่ขอบจาน (สัดส่วนของรูป) + ขนาดแต่ละระดับ
     pudding: {
-      src: 'assets/pudding/pudding.png',
+      src: 'assets/pudding/pudding.webp',
       aspect: 1.527,          // กว้าง / สูง ของรูป
       rim: { u: 0.03, v: 0.72 },
       bottomV: 0.99,          // ขอบล่างจาน (วางแนบพื้น)
@@ -353,7 +363,9 @@
     pose.frames.forEach((frame, i) => {
       const key = `${name}:${i}`;
       const probe = new Image();
-      probe.onload = () => {
+      probe.onload = async () => {
+        // decode before the frame can be shown, so the first swap does not hitch
+        try { if (probe.decode) await probe.decode(); } catch (_) { /* show it anyway */ }
         const img = document.createElementNS(SVG_NS, 'image');
         img.setAttribute('href', frame.src);
         setRect(img, cb.x, cb.y, cb.width, cb.height);
@@ -365,6 +377,7 @@
           el.placeholder.style.display = 'none';
           el.handMarker.style.display = 'none';
         }
+        wake();
       };
       probe.onerror = () => console.info(`[pulley demo] ไม่พบรูป ${frame.src}`);
       probe.src = frame.src;
@@ -620,6 +633,7 @@
     setDone(false);
     setHoldReady();
     buildRig(n);
+    wake();
   }
   function setPulleys(n) {
     n = Math.max(CONFIG.pulleys.min, Math.min(CONFIG.pulleys.max, n));
@@ -641,19 +655,28 @@
     state.holding = true;
     state.effortTimer = 0;
     el.holdBtn.classList.add('is-holding');
+    wake();
   }
   function stopHold() {
     state.holding = false;
     el.holdBtn.classList.remove('is-holding');
   }
 
+  // only the finger that started the hold can end it (a second finger lifting must not)
+  let holdPointer = null;
   el.holdBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (holdPointer !== null && state.holding) return;
+    holdPointer = e.pointerId;
     try { el.holdBtn.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
     startHold();
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    el.holdBtn.addEventListener(type, stopHold);
+    el.holdBtn.addEventListener(type, (e) => {
+      if (e.pointerId !== holdPointer) return;
+      holdPointer = null;
+      stopHold();
+    });
   }
   el.holdBtn.addEventListener('contextmenu', (e) => e.preventDefault());
   el.holdBtn.addEventListener('keydown', (e) => {
@@ -672,6 +695,9 @@
     stopHold();
   });
   window.addEventListener('blur', stopHold);
+  // switching app / locking the screen on a phone does not always fire blur
+  window.addEventListener('pagehide', stopHold);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopHold(); });
 
   const withPop = (fn) => () => { Sound.ensure(); Sound.pop(); fn(); };
   el.minusBtn.addEventListener('click', withPop(() => setPulleys(rig.n - 1)));
@@ -692,11 +718,39 @@
     el.resetBtn.disabled = true;
     el.holdBtn.textContent = 'กำลังปล่อยลง...';
     updateCounterButtons();
+    wake();
   });
 
   /* ---------- render loop ---------- */
+  // The loop only runs while something moves; wake() restarts it. While asleep the
+  // character's idle breathing is a CSS animation (.stage.idle).
   let last = performance.now();
   let lastStatus = null;
+  let running = false;
+  function wake() {
+    if (running) return;
+    running = true;
+    el.stage.classList.remove('idle');
+    last = performance.now();
+    requestAnimationFrame(frame);
+  }
+  const EPS = 1e-3;
+  function settled() {
+    if (state.holding || state.lowering || state.straining) return false;
+    if (state.ropeV > 0 || state.slipV > 0) return false;
+    if (!state.done && state.lift > 0) return false;           // still sliding back down
+    if (Math.abs(state.jellyX) > EPS || Math.abs(state.jellyV) > EPS) return false;
+    if (state.pullBlend > 0.01) return false;
+    if (state.t < state.hintUntil) return false;               // the hint text is still up
+    const target = shownFrame ? shownFrame.hand : CONFIG.placeholderHand;
+    return Math.abs(target.x - restHand.x) < 0.05 && Math.abs(target.y - restHand.y) < 0.05;
+  }
+  // cached DOM writes (skip when the value did not change)
+  const shown = { bubbleText: null, bubbleOpacity: null, resetDisabled: null };
+  function setBubble(text, opacity) {
+    if (text !== shown.bubbleText) { shown.bubbleText = text; el.bubbleText.textContent = text; }
+    if (opacity !== shown.bubbleOpacity) { shown.bubbleOpacity = opacity; el.bubble.setAttribute('opacity', opacity); }
+  }
 
   function frame(now) {
     // rAF timestamps can be slightly earlier than performance.now() at start -> clamp to >= 0
@@ -744,7 +798,8 @@
         if (!state.done) setDone(true);
       }
     }
-    el.resetBtn.disabled = state.lowering || state.lift <= 0;
+    const resetDisabled = state.lowering || state.lift <= 0;
+    if (resetDisabled !== shown.resetDisabled) { shown.resetDisabled = resetDisabled; el.resetBtn.disabled = resetDisabled; }
     const slipping = state.slipV > 1;
 
     // jelly wobble: velocity changes kick a damped spring (speeding up -> squash, stopping -> stretch)
@@ -783,7 +838,7 @@
       ? pb * (11 + 2.5 * Math.sin(state.t * 22))                      // shaking with effort
       : pb * (7 + 3 * Math.sin(state.phase));                         // deg, + = lean back
     const dip = pb * 2.5 * (1 - Math.cos(state.phase * 2));
-    const sy = 1 + 0.012 * Math.sin(state.t * 2.4) * (1 - pb);          // idle breathing
+    const sy = 1;                                                       // idle breathing is CSS (.stage.idle)
     el.character.setAttribute(
       'transform',
       `translate(${pivot.x} ${pivot.y + dip}) rotate(${lean.toFixed(3)}) scale(1 ${sy.toFixed(4)}) translate(${-pivot.x} ${-pivot.y})`
@@ -871,30 +926,26 @@
     el.handMarker.setAttribute('cy', hand.y.toFixed(2));
 
     // speech bubble + status line
-    if (state.done) {
-      el.bubbleText.textContent = 'เย้! ถึงแล้ว';
-      el.bubble.setAttribute('opacity', '1');
-    } else if (state.straining) {
-      el.bubbleText.textContent = 'หนักไปอะ!';
-      el.bubble.setAttribute('opacity', '1');
-    } else if (slipping) {
-      el.bubbleText.textContent = 'อ๊ะ! ไหลลง~';
-      el.bubble.setAttribute('opacity', '1');
-    } else {
-      el.bubbleText.textContent = 'ฮึบ! ฮึบ!';
-      el.bubble.setAttribute('opacity', pb > 0.3 ? Math.min(1, pb).toFixed(2) : '0');
-    }
+    if (state.done) setBubble('เย้! ถึงแล้ว', '1');
+    else if (state.straining) setBubble('หนักไปอะ!', '1');
+    else if (slipping) setBubble('อ๊ะ! ไหลลง~', '1');
+    else setBubble('ฮึบ! ฮึบ!', pb > 0.3 ? Math.min(1, pb).toFixed(2) : '0');
     const status = state.t < state.hintUntil ? 'หนักเกินไป ดึงไม่ขึ้น! ลองเพิ่มจำนวนรอก หรือลดขนาดพุดดิ้งดูนะ' : '';
     if (status !== lastStatus) {
       el.status.textContent = status;
       lastStatus = status;
     }
 
-    requestAnimationFrame(frame);
+    if (settled()) {
+      running = false;
+      el.stage.classList.add('idle');
+    } else {
+      requestAnimationFrame(frame);
+    }
   }
 
   buildRig(CONFIG.pulleys.start);
-  requestAnimationFrame(frame);
+  wake();
 })();
 </script>
 </body>

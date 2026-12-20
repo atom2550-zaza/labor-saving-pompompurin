@@ -37,7 +37,11 @@
     font-weight: 700;
     white-space: nowrap;
   }
-  #heightText { font-size: 1.45rem; line-height: 1; }
+  #heightText {
+    font-size: 1.45rem; line-height: 1;
+    /* fixed width so 9.99 -> 10.00 never re-wraps the HUD mid-run */
+    display: inline-block; min-width: 4.6ch; text-align: right; font-variant-numeric: tabular-nums;
+  }
   .live-stars, .result-stars { display: flex; align-items: center; justify-content: center; gap: 2px; }
   .star-svg { display: block; width: 28px; height: 28px; overflow: visible; }
   .star-svg path {
@@ -157,9 +161,7 @@
     align-items: center;
     justify-content: center;
     padding: 16px;
-    background: rgba(255, 238, 186, 0.84);
-    -webkit-backdrop-filter: blur(3px);
-    backdrop-filter: blur(3px);
+    background: rgba(255, 238, 186, 0.9);
   }
   .result[hidden] { display: none; }
   .result-card {
@@ -265,7 +267,7 @@
 
   <div class="game-page" id="gamePage">
     <header>
-      <h1>ดีด pompom ให้ลอยสูง<span class="nowrap">กันเถอะ~ <img class="title-pudding" src="assets/pudding/pudding.png" alt=""></span></h1>
+      <h1>ดีด pompom ให้ลอยสูง<span class="nowrap">กันเถอะ~ <img class="title-pudding" src="assets/pudding/pudding.webp" width="600" height="393" alt=""></span></h1>
       <p>ลาก pompom กับพุดดิ้งวางตรงไหนก็ได้ เลือกพุดดิ้งให้หนัก ๆ แล้วปล่อยให้ไม้กระดกเด้ง!</p>
     </header>
 
@@ -291,13 +293,6 @@
             <circle cx="13" cy="13" r="4.5" fill="#FFE6A0"/>
             <circle cx="39" cy="39" r="4.5" fill="#FFE6A0"/>
           </pattern>
-          <linearGradient id="wallFadeGradient" gradientUnits="userSpaceOnUse" x1="0" y1="-160" x2="0" y2="20">
-            <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
-            <stop offset="1" stop-color="#FFFFFF" stop-opacity="1"/>
-          </linearGradient>
-          <mask id="wallFadeMask" maskUnits="userSpaceOnUse" x="0" y="-160" width="1000" height="735">
-            <rect x="0" y="-160" width="1000" height="735" fill="url(#wallFadeGradient)"/>
-          </mask>
           <g id="cloudShape">
             <ellipse cx="0" cy="0" rx="74" ry="24" fill="#FFFDF5"/>
             <circle cx="-34" cy="-14" r="29" fill="#FFFDF5"/>
@@ -343,7 +338,14 @@
           <g id="runRuler" class="run-ruler" aria-hidden="true" style="display:none"></g>
 
           <g id="floorLayer" aria-hidden="true">
-            <rect x="0" y="-160" width="1000" height="735" fill="url(#wallDots)" opacity="0.7" mask="url(#wallFadeMask)"/>
+            <!-- fade-in at the top as opacity bands (cheaper to repaint than a mask) -->
+            <rect x="0" y="-160" width="1000" height="30" fill="url(#wallDots)" opacity="0.06"/>
+            <rect x="0" y="-130" width="1000" height="30" fill="url(#wallDots)" opacity="0.17"/>
+            <rect x="0" y="-100" width="1000" height="30" fill="url(#wallDots)" opacity="0.29"/>
+            <rect x="0" y="-70" width="1000" height="30" fill="url(#wallDots)" opacity="0.41"/>
+            <rect x="0" y="-40" width="1000" height="30" fill="url(#wallDots)" opacity="0.53"/>
+            <rect x="0" y="-10" width="1000" height="30" fill="url(#wallDots)" opacity="0.64"/>
+            <rect x="0" y="20" width="1000" height="555" fill="url(#wallDots)" opacity="0.7"/>
             <rect x="0" y="575" width="1000" height="65" fill="#E8B46E"/>
             <line x1="0" y1="575" x2="1000" y2="575" stroke="#5C3A1E" stroke-width="4"/>
             <g stroke="#C98D4A" stroke-width="3" stroke-linecap="round">
@@ -424,17 +426,17 @@
     <div class="controls">
       <div class="size-picker" id="sizePicker" role="group" aria-label="ขนาดพุดดิ้ง">
         <button class="size-btn" type="button" data-size="0" aria-pressed="false" style="--preview-h:27px">
-          <img src="assets/pudding/pudding.png" alt="">
+          <img src="assets/pudding/pudding.webp" width="600" height="393" alt="">
           <span class="size-name">เล็ก</span>
           <span class="size-weight">เบา</span>
         </button>
         <button class="size-btn" type="button" data-size="1" aria-pressed="true" style="--preview-h:35px">
-          <img src="assets/pudding/pudding.png" alt="">
+          <img src="assets/pudding/pudding.webp" width="600" height="393" alt="">
           <span class="size-name">กลาง</span>
           <span class="size-weight">หนัก</span>
         </button>
         <button class="size-btn" type="button" data-size="2" aria-pressed="false" style="--preview-h:44px">
-          <img src="assets/pudding/pudding.png" alt="">
+          <img src="assets/pudding/pudding.webp" width="600" height="393" alt="">
           <span class="size-name">ใหญ่</span>
           <span class="size-weight">หนักมาก</span>
         </button>
@@ -487,20 +489,20 @@
       mass: 0.2,
       art: {
         idle: {
-          src: 'assets/idle/idle.png', fallback: null, height: 132, aspect: 459 / 500,
+          src: 'assets/idle/idle.webp', fallback: null, height: 132, aspect: 459 / 500,
         },
         jump: {
           src: 'assets/jump/2bb6e2f9-7ea0-4b6e-aff5-4edf89cd2ede.webp',
-          fallback: 'assets/idle/idle.png', height: 143, aspect: 1107 / 896,
+          fallback: 'assets/idle/idle.webp', height: 143, aspect: 1107 / 896,
         },
         fall: {
-          src: 'assets/fail/fail.png',
-          fallback: 'assets/idle/idle.png', height: 132, aspect: 1200 / 1182,
+          src: 'assets/fail/fail.webp',
+          fallback: 'assets/idle/idle.webp', height: 132, aspect: 1200 / 1182,
         },
       },
     },
     pudding: {
-      src: 'assets/pudding/pudding.png',
+      src: 'assets/pudding/pudding.webp',
       aspect: 600 / 393,
       sizes: [
         { label: 'เล็ก', weight: 'เบา', radius: 30, mass: 4, artHeight: 62 },
@@ -589,7 +591,10 @@
   function loadAspect(spec, fallbackSrc) {
     const src = spec.src;
     const probe = new Image();
-    probe.onload = () => {
+    spec.preload = probe; // keep a reference so the decoded bitmap stays cached
+    probe.onload = async () => {
+      // decode now, not at the moment the sprite swaps in (e.g. right at take-off)
+      try { if (probe.decode) await probe.decode(); } catch (_) { /* use it anyway */ }
       if (probe.naturalWidth && probe.naturalHeight) {
         spec.aspect = probe.naturalWidth / probe.naturalHeight;
         layoutArt();
@@ -772,6 +777,18 @@
   }
 
   /* ---------- drawing ---------- */
+  // Per-frame writes go through setA so unchanged values never touch the DOM.
+  // Only use it for attributes that are written nowhere else.
+  const attrCache = new WeakMap();
+  function setA(node, name, value) {
+    let c = attrCache.get(node);
+    if (!c) { c = {}; attrCache.set(node, c); }
+    if (c[name] === value) return;
+    c[name] = value;
+    if (name === 'textContent') node.textContent = value;
+    else node.setAttribute(name, value);
+  }
+
   function viewFor(id) {
     if (world && phase !== 'setup') {
       const b = world.bodies.find((body) => body.id === id);
@@ -816,38 +833,38 @@
     const pud = viewFor('pudding');
     updatePompomVisual(pom, dt);
     const angle = currentBoardAngle();
-    el.pompomGroup.setAttribute('transform', `translate(${fmt(pom.x, 2)} ${fmt(pom.y, 2)})`);
-    el.puddingGroup.setAttribute('transform', `translate(${fmt(pud.x, 2)} ${fmt(pud.y, 2)})`);
-    el.boardRotate.setAttribute('transform', `rotate(${fmt((angle * 180) / Math.PI, 2)})`);
+    setA(el.pompomGroup, 'transform', `translate(${fmt(pom.x, 2)} ${fmt(pom.y, 2)})`);
+    setA(el.puddingGroup, 'transform', `translate(${fmt(pud.x, 2)} ${fmt(pud.y, 2)})`);
+    setA(el.boardRotate, 'transform', `rotate(${fmt((angle * 180) / Math.PI, 2)})`);
     updateDropGuide(pud);
 
     const shakeX = reducedMotion ? 0 : Math.sin(now * 0.043 + shakeSeed) * shakeAmount;
     const shakeY = reducedMotion ? 0 : Math.cos(now * 0.037 + shakeSeed * 1.7) * shakeAmount * 0.7;
-    el.world.setAttribute('transform', `translate(${fmt(shakeX, 2)} ${fmt(-cameraTop + shakeY, 2)})`);
+    setA(el.world, 'transform', `translate(${fmt(shakeX, 2)} ${fmt(-cameraTop + shakeY, 2)})`);
     if (el.farClouds) {
-      el.farClouds.setAttribute('transform', `translate(0 ${fmt(cameraTop * 0.35, 2)})`);
+      setA(el.farClouds, 'transform', `translate(0 ${fmt(cameraTop * 0.35, 2)})`);
     }
 
     if (world && phase !== 'setup') {
       const height = world.heightMeters('pompom');
       if (height > 0.005) {
         const peakY = lastRunBottom - world.riseOf('pompom');
-        el.peakGroup.setAttribute('opacity', '1');
-        el.peakLine.setAttribute('y1', fmt(peakY, 2));
-        el.peakLine.setAttribute('y2', fmt(peakY, 2));
-        el.peakLabel.setAttribute('y', fmt(peakY - 10, 2));
-        el.peakLabel.textContent = `+${fmt(height, 2)} ม.`;
+        setA(el.peakGroup, 'opacity', '1');
+        setA(el.peakLine, 'y1', fmt(peakY, 2));
+        setA(el.peakLine, 'y2', fmt(peakY, 2));
+        setA(el.peakLabel, 'y', fmt(peakY - 10, 2));
+        setA(el.peakLabel, 'textContent', `+${fmt(height, 2)} ม.`);
       } else {
-        el.peakGroup.setAttribute('opacity', '0');
+        setA(el.peakGroup, 'opacity', '0');
       }
     } else {
-      el.peakGroup.setAttribute('opacity', '0');
+      setA(el.peakGroup, 'opacity', '0');
     }
 
     const speed = world && phase === 'running' ? Math.hypot(world.bodies[0].vx, world.bodies[0].vy) : 0;
     const showLines = !reducedMotion && phase === 'running' && speed > 650;
-    el.speedLines.setAttribute('opacity', showLines ? '0.55' : '0');
-    if (showLines) el.speedLines.setAttribute('transform', `translate(${fmt(pom.x, 1)} ${fmt(pom.y, 1)})`);
+    setA(el.speedLines, 'opacity', showLines ? '0.55' : '0');
+    if (showLines) setA(el.speedLines, 'transform', `translate(${fmt(pom.x, 1)} ${fmt(pom.y, 1)})`);
   }
 
   /* ---------- camera, shake and effects ---------- */
@@ -945,14 +962,26 @@
     setTimeout(() => g.remove(), 650);
   }
 
+  // Restart the squash with the Web Animations API: no forced layout, and at most
+  // one restart per 120ms so back-to-back physics steps do not freeze it.
+  const SQUASH_FRAMES = [
+    { transform: 'scale(1, 1)', easing: 'ease-out' },
+    { transform: 'scale(1.28, 0.68)', offset: 0.35, easing: 'ease-out' },
+    { transform: 'scale(0.92, 1.12)', offset: 0.7, easing: 'ease-out' },
+    { transform: 'scale(1, 1)' },
+  ];
+  const lastSquashAt = {};
   function squash(id) {
     const node = itemEls[id];
     if (!node) return;
-    node.classList.remove('is-squashed');
-    void node.getBoundingClientRect();
-    node.classList.add('is-squashed');
-    clearTimeout(squashTimers[id]);
-    squashTimers[id] = setTimeout(() => node.classList.remove('is-squashed'), 330);
+    const now = performance.now();
+    if (now - (lastSquashAt[id] || 0) < 120) return;
+    lastSquashAt[id] = now;
+    const art = node.querySelector('.char-art');
+    if (art && art.animate) {
+      if (squashTimers[id]) squashTimers[id].cancel();
+      squashTimers[id] = art.animate(SQUASH_FRAMES, { duration: 300 });
+    }
   }
 
   function handleImpacts(impacts) {
@@ -977,9 +1006,9 @@
 
   function clearEffects() {
     el.burstLayer.replaceChildren();
-    el.speedLines.setAttribute('opacity', '0');
+    setA(el.speedLines, 'opacity', '0');
     shakeAmount = 0;
-    el.peakGroup.setAttribute('opacity', '0');
+    setA(el.peakGroup, 'opacity', '0');
     for (const id of ['pompom', 'pudding']) itemEls[id].classList.remove('is-squashed');
   }
 
@@ -1013,6 +1042,7 @@
     clearEffects();
     el.status.textContent = '';
     syncControls();
+    wake();
   }
 
   function finishRun() {
@@ -1036,7 +1066,7 @@
         : `อีก ${fmt(need, 2)} ม. จะได้ ${stars + 1} ดาว ลองขยับตำแหน่งหรือเปลี่ยนขนาดดูนะ`;
     }
     el.status.textContent = `สูงสุด ${fmt(height, 2)} เมตร ได้ ${stars} ดาว`;
-    el.peakLabel.textContent = `+${fmt(height, 2)} ม.`;
+    setA(el.peakLabel, 'textContent', `+${fmt(height, 2)} ม.`);
     el.result.hidden = false;
     el.gamePage.inert = true;
     el.backLink.inert = true;
@@ -1071,6 +1101,7 @@
     setSetupHud();
     el.status.textContent = 'ลองขยับตำแหน่งแล้วปล่อยอีกครั้งนะ';
     syncControls();
+    wake();
     el.releaseBtn.focus({ preventScroll: true });
   }
 
@@ -1094,32 +1125,48 @@
     setSetupHud();
     el.status.textContent = 'เริ่มใหม่แล้ว — ลากทั้งสองตัววางตรงไหนก็ได้เลย';
     syncControls();
+    wake();
     el.releaseBtn.focus({ preventScroll: true });
   }
 
   /* ---------- pointer dragging + keyboard nudging ---------- */
-  function svgPoint(evt) {
+  // Screen -> scene matrix. Read once per drag (reading it forces layout).
+  function screenToScene() {
+    const ctm = el.scene.getScreenCTM();
+    return ctm ? ctm.inverse() : null;
+  }
+  function svgPoint(evt, inv) {
+    if (!inv) return { x: 0, y: 0 };
     const pt = el.scene.createSVGPoint();
     pt.x = evt.clientX;
     pt.y = evt.clientY;
-    const ctm = el.scene.getScreenCTM();
-    return ctm ? pt.matrixTransform(ctm.inverse()) : { x: 0, y: 0 };
+    return pt.matrixTransform(inv);
+  }
+  // Safari occasionally decides to pan from a touch inside an SVG before it
+  // respects touch-action, so block touch scrolling — only while a drag is active.
+  function blockTouchScroll(evt) {
+    if (drag && phase === 'setup') evt.preventDefault();
   }
 
   function beginDrag(id, evt) {
     if (phase !== 'setup' || drag) return;
     if (evt.pointerType === 'mouse' && evt.button !== 0) return;
     evt.preventDefault();
-    const p = svgPoint(evt);
+    const inv = screenToScene();
+    const p = svgPoint(evt, inv);
     drag = {
-      id, pointerId: evt.pointerId,
+      id, pointerId: evt.pointerId, inv,
       offsetX: p.x - setupPose[id].x, offsetY: p.y - setupPose[id].y,
       moved: false,
       captureEl: evt.currentTarget.querySelector('.item-hit'),
     };
+    window.addEventListener('touchmove', blockTouchScroll, { passive: false });
     itemEls[id].classList.add('is-dragging');
-    // Put the grabbed character on top when the two images overlap.
-    el.burstLayer.parentNode.insertBefore(itemEls[id], el.burstLayer);
+    // Put the grabbed character on top when the two images overlap (re-inserting a node
+    // that is already on top would restart its idle animation, so skip that).
+    if (itemEls[id].nextElementSibling !== el.burstLayer) {
+      el.burstLayer.parentNode.insertBefore(itemEls[id], el.burstLayer);
+    }
     try { drag.captureEl.setPointerCapture(evt.pointerId); } catch (_) { /* pointer capture is optional */ }
     try { itemEls[id].focus({ preventScroll: true }); } catch (_) { /* SVG focus */ }
     Sound.ensure();
@@ -1128,12 +1175,12 @@
   function moveDrag(evt) {
     if (!drag || evt.pointerId !== drag.pointerId || phase !== 'setup') return;
     evt.preventDefault();
-    const p = svgPoint(evt);
+    const p = svgPoint(evt, drag.inv);
     setupPose[drag.id].x = p.x - drag.offsetX;
     setupPose[drag.id].y = p.y - drag.offsetY;
     drag.moved = true;
     clampSetupPose(drag.id);
-    renderScene(performance.now());
+    wake(); // drawn once per frame by the loop, however many pointer events arrive
   }
 
   function endDrag(evt, cancelled = false) {
@@ -1143,6 +1190,7 @@
     itemEls[current.id].classList.remove('is-dragging');
     if (current.moved && !cancelled) Sound.pop();
     drag = null;
+    window.removeEventListener('touchmove', blockTouchScroll, { passive: false });
     clampSetupPose(current.id);
     renderScene(performance.now());
     updateItemAria();
@@ -1184,14 +1232,9 @@
       updateItemAria();
     });
   }
-  window.addEventListener('pointermove', moveDrag, { passive: false });
+  window.addEventListener('pointermove', moveDrag);
   window.addEventListener('pointerup', (evt) => endDrag(evt, false));
   window.addEventListener('pointercancel', (evt) => endDrag(evt, true));
-  // Safari occasionally decides to pan from a touch inside an SVG before it
-  // respects touch-action, so keep the gesture for the active drag.
-  window.addEventListener('touchmove', (evt) => {
-    if (drag && phase === 'setup') evt.preventDefault();
-  }, { passive: false });
 
   /* ---------- buttons, size picker, modal focus ---------- */
   for (const btn of sizeBtns) {
@@ -1236,6 +1279,17 @@
     if (shakeAmount < 0.02) shakeAmount = 0;
   }
 
+  // The loop only runs while something can change on screen; wake() restarts it.
+  let running = false;
+  function wake() {
+    if (running) return;
+    running = true;
+    lastFrame = 0;
+    requestAnimationFrame(frame);
+  }
+  const busy = () => phase === 'running' || drag !== null || shakeAmount > 0 ||
+    (phase === 'setup' && cameraTop !== 0);
+
   function frame(now) {
     if (!lastFrame) lastFrame = now;
     const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
@@ -1263,14 +1317,15 @@
     updateCamera(dt);
     updateEffects(dt);
     renderScene(now, dt);
-    requestAnimationFrame(frame);
+    if (busy()) requestAnimationFrame(frame);
+    else running = false;
   }
 
   function onResize() {
     updateHitRadii();
   }
-  window.addEventListener('resize', onResize);
   if ('ResizeObserver' in window) new ResizeObserver(onResize).observe(el.stage);
+  else window.addEventListener('resize', onResize);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) lastFrame = 0; });
 
   /* ---------- boot ---------- */
@@ -1288,7 +1343,7 @@
   el.dropGroup.style.display = '';
   Sound.bindControl();
   Sound.bindNavSounds();
-  requestAnimationFrame(frame);
+  wake();
 })();
 </script>
 </body>

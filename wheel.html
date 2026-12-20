@@ -43,9 +43,10 @@
   }
   .progress-fill {
     height: 100%;
-    width: 0;
     background: var(--custard);
     border-radius: 999px;
+    /* driven by clip-path, not width, so updating it never triggers layout */
+    clip-path: inset(0 100% 0 0 round 999px);
   }
   .progress-runner {
     position: absolute;
@@ -54,6 +55,7 @@
     height: 40px;
     width: auto;
     transform: translateX(-50%);
+    will-change: transform;
   }
   .progress-goal {
     position: absolute;
@@ -128,9 +130,7 @@
     align-items: center;
     justify-content: center;
     padding: 16px;
-    background: rgba(255, 238, 186, 0.82);
-    -webkit-backdrop-filter: blur(3px);
-    backdrop-filter: blur(3px);
+    background: rgba(255, 238, 186, 0.9);
   }
   .result[hidden] { display: none; }
   .result-card {
@@ -199,7 +199,7 @@
   </div>
 
   <header>
-    <h1>พา pompom วิ่งไปหาพุดดิ้ง<span class="nowrap">กัน~ <img class="title-pudding" src="assets/pudding/pudding.png" alt=""></span></h1>
+    <h1>พา pompom วิ่งไปหาพุดดิ้ง<span class="nowrap">กัน~ <img class="title-pudding" src="assets/pudding/pudding.webp" width="600" height="393" alt=""></span></h1>
     <p>เลือกเฟือง กดค้างให้ล้อหมุน แต่อย่าให้เร็วเกินนะ pompom จะตามไม่ทัน!</p>
   </header>
 
@@ -207,8 +207,8 @@
     <div class="hud-pill">เวลา <strong id="timeText">0.0</strong> วิ</div>
     <div class="progress" role="progressbar" aria-label="ระยะทาง" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress">
       <div class="progress-fill" id="progFill"></div>
-      <img class="progress-runner" id="progRunner" src="assets/run/frame-0.png" alt="">
-      <img class="progress-goal" src="assets/pudding/pudding.png" alt="">
+      <img class="progress-runner" id="progRunner" src="assets/run/frame-0.webp" width="418" height="360" alt="">
+      <img class="progress-goal" src="assets/pudding/pudding.webp" width="600" height="393" alt="">
     </div>
     <div class="hud-pill"><strong id="distText">0.0</strong> / <span id="goalText">50</span> ม.</div>
   </div>
@@ -258,7 +258,7 @@
       <g id="driveGear"></g>
 
       <!-- goal pudding -->
-      <image href="assets/pudding/pudding.png" x="745" y="530" width="165" height="108"/>
+      <image href="assets/pudding/pudding.webp" x="745" y="530" width="165" height="108"/>
 
       <!-- speed gauge -->
       <g id="gauge"></g>
@@ -283,12 +283,12 @@
 
   <div class="fail-fx" id="failFx" hidden aria-hidden="true">
     <div class="fail-bg" id="failBg"></div>
-    <img id="failImg" src="assets/fail/fail.png" alt="">
+    <img id="failImg" src="assets/fail/fail.webp" alt="">
   </div>
 
   <div class="result" id="result" hidden role="dialog" aria-modal="true" aria-labelledby="resultTitle">
     <div class="result-card">
-      <img id="resultImg" src="assets/run/frame-0.png" alt="">
+      <img id="resultImg" src="assets/run/frame-0.webp" alt="">
       <h2 id="resultTitle"></h2>
       <div class="result-stars" id="resultStars"></div>
       <p id="resultText"></p>
@@ -322,10 +322,10 @@
     wheelRadiusM: 0.6,                   // รัศมีล้อ (ม.) ใช้คิดระยะทาง
     goal: 50,                            // ระยะเป้าหมาย (ม.)
     stars: [33, 39],                     // ≤33 วิ = 3 ดาว, ≤39 วิ = 2 ดาว, ถึงเส้นชัย = 1 ดาว
-    runFrames: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `assets/run/frame-${i}.png`),
+    runFrames: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `assets/run/frame-${i}.webp`),
     runFeetV: 0.93,                      // ตำแหน่งเท้าในรูป (สัดส่วนจากบน)
     // ตอนล้อไม่หมุน: ท่ายืน (aspect = กว้าง/สูง, feetV = ตำแหน่งเท้า)
-    idle: { src: 'assets/idle/idle.png', height: 150, aspect: 0.918, feetV: 0.99 },
+    idle: { src: 'assets/idle/idle.webp', height: 150, aspect: 0.918, feetV: 0.99 },
     // game over: รูปนี้หมุนพร้อมขยายจนเต็มจอ
     fail: { spins: 2, duration: 1400 },  // จำนวนรอบที่หมุน, ระยะเวลา (ms)
   };
@@ -476,6 +476,15 @@
   })();
   const ratioText = $('ratioText');
 
+  // decode every sprite that appears later up front (keep the references so they stay decoded)
+  const preloaded = [...CONFIG.runFrames, 'assets/fail/fail.webp',
+    'assets/pull/frame-5.webp', 'assets/pull/frame-7.webp'].map((src) => {
+    const img = new Image();
+    img.src = src;
+    if (img.decode) img.decode().catch(() => {});
+    return img;
+  });
+
   // runner frames (one <image> each, toggled)
   const feetY = W.y + R_INNER;
   const runnerBox = { x: W.x - RUNNER.w / 2, y: feetY - CONFIG.runFeetV * RUNNER.h };
@@ -555,6 +564,7 @@
     state.gear = i;
     state.wd = ww / ratio();
     placeDriveGear();
+    wake();
   }
 
   /* ---------- UI helpers ---------- */
@@ -586,7 +596,7 @@
     state.resultShown = true;
     if (state.phase === 'win') {
       const n = starsFor(state.time);
-      el.resultImg.src = 'assets/pull/frame-7.png';
+      el.resultImg.src = 'assets/pull/frame-7.webp';
       el.resultTitle.textContent = 'ถึงพุดดิ้งแล้ว เย้~!';
       el.resultStars.innerHTML = [0, 1, 2].map((i) => starSvg(i < n)).join('');
       el.resultStars.setAttribute('aria-label', `ได้ ${n} ดาว`);
@@ -595,7 +605,7 @@
         ? `ใช้เวลา ${state.time.toFixed(1)} วิ เก่งมากกก!`
         : `ใช้เวลา ${state.time.toFixed(1)} วิ  ลองให้ไม่เกิน ${CONFIG.stars[n === 2 ? 0 : 1]} วิ จะได้ดาวเพิ่มนะ`;
     } else {
-      el.resultImg.src = 'assets/pull/frame-5.png';
+      el.resultImg.src = 'assets/pull/frame-5.webp';
       el.resultTitle.textContent = 'ล้อเร็วเกินไปแล้ว~';
       el.resultStars.hidden = true;
       el.resultText.textContent =
@@ -612,7 +622,7 @@
     el.failFx.hidden = false;
     const to = el.failImg.getBoundingClientRect(); // final (full-screen) box
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce || !el.failImg.animate || to.width === 0) {
+    if (reduce || !el.failImg.animate || to.width === 0 || to.height === 0 || from.height === 0) {
       el.failBg.style.opacity = '1';
       return;
     }
@@ -664,6 +674,7 @@
     el.runner.removeAttribute('transform');
     el.runner.removeAttribute('opacity');
     setStatus('');
+    wake();
   }
 
   /* ---------- input ---------- */
@@ -673,18 +684,27 @@
     if (state.phase === 'ready') state.phase = 'run'; // the clock starts on the first press
     state.holding = true;
     el.holdBtn.classList.add('is-holding');
+    wake();
   }
   function stopHold() {
     state.holding = false;
     el.holdBtn.classList.remove('is-holding');
   }
+  // only the finger that started the hold can end it (a second finger lifting must not)
+  let holdPointer = null;
   el.holdBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (holdPointer !== null && state.holding) return;
+    holdPointer = e.pointerId;
     try { el.holdBtn.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
     startHold();
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    el.holdBtn.addEventListener(type, stopHold);
+    el.holdBtn.addEventListener(type, (e) => {
+      if (e.pointerId !== holdPointer) return;
+      holdPointer = null;
+      stopHold();
+    });
   }
   el.holdBtn.addEventListener('contextmenu', (e) => e.preventDefault());
   el.holdBtn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.repeat) startHold(); });
@@ -700,6 +720,9 @@
     stopHold();
   });
   window.addEventListener('blur', stopHold);
+  // switching app / locking the screen on a phone does not always fire blur
+  window.addEventListener('pagehide', stopHold);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopHold(); });
 
   gearBtns.forEach((b, i) => b.addEventListener('click', () => {
     Sound.ensure();
@@ -712,7 +735,30 @@
   Sound.bindNavSounds();
 
   /* ---------- loop ---------- */
+  // The loop only runs while something can change on screen; wake() restarts it.
   let last = performance.now();
+  let running = false;
+  function wake() {
+    if (running) return;
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(frame);
+  }
+  const busy = () => state.holding || state.wd > 0 ||
+    ((state.phase === 'over' || state.phase === 'win') && !state.resultShown);
+
+  // progress bar: track width is only read on resize, never inside the loop
+  let trackW = el.progress.clientWidth;
+  const hud = { time: '', dist: '', pct: -1, aria: '' };
+  function drawProgress(pct) {
+    hud.pct = pct;
+    el.progFill.style.clipPath = `inset(0 ${(100 - pct).toFixed(2)}% 0 0 round 999px)`;
+    el.progRunner.style.transform = `translateX(${(trackW * pct / 100).toFixed(1)}px) translateX(-50%)`;
+  }
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(() => { trackW = el.progress.clientWidth; drawProgress(hud.pct); }).observe(el.progress);
+  }
+
   function frame(now) {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
@@ -793,19 +839,22 @@
     else setBubble('');
     setStatus(warning ? 'ระวัง! ล้อเร็วเกินไปแล้ว ปล่อยปุ่มก่อน~' : '');
 
-    // HUD
+    // HUD: only touch the DOM when the shown value changes
     const pct = Math.min(100, (state.dist / CONFIG.goal) * 100);
-    el.timeText.textContent = state.time.toFixed(1);
-    el.distText.textContent = Math.min(state.dist, CONFIG.goal).toFixed(1);
-    el.progFill.style.width = `${pct.toFixed(2)}%`;
-    el.progRunner.style.left = `${pct.toFixed(2)}%`;
-    el.progress.setAttribute('aria-valuenow', pct.toFixed(0));
+    const timeStr = state.time.toFixed(1);
+    if (timeStr !== hud.time) { hud.time = timeStr; el.timeText.textContent = timeStr; }
+    const distStr = Math.min(state.dist, CONFIG.goal).toFixed(1);
+    if (distStr !== hud.dist) { hud.dist = distStr; el.distText.textContent = distStr; }
+    if (pct !== hud.pct && (Math.abs(pct - hud.pct) >= 0.05 || pct === 0 || pct === 100)) drawProgress(pct);
+    const ariaStr = pct.toFixed(0);
+    if (ariaStr !== hud.aria) { hud.aria = ariaStr; el.progress.setAttribute('aria-valuenow', ariaStr); }
 
-    requestAnimationFrame(frame);
+    if (busy()) requestAnimationFrame(frame);
+    else running = false;
   }
 
   placeDriveGear();
-  requestAnimationFrame(frame);
+  wake();
 })();
 </script>
 </body>

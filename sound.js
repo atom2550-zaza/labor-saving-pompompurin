@@ -23,6 +23,15 @@
   const level = () => (muted ? 0 : volume * volume); // perceptual-ish curve
   const apply = () => { if (master) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.02); };
 
+  // Unlock on the first gesture anywhere on the page (iOS also needs a buffer played inside it).
+  // Re-armed whenever the context stops running (iOS suspends / "interrupts" it when the app
+  // goes to the background or the screen locks) so the next tap wakes it again.
+  const UNLOCK_EVENTS = ['pointerup', 'touchend', 'click', 'keydown', 'pointerdown'];
+  const armUnlock = () => UNLOCK_EVENTS.forEach((t) =>
+    document.addEventListener(t, unlock, { capture: true, passive: true }));
+  const disarmUnlock = () => UNLOCK_EVENTS.forEach((t) =>
+    document.removeEventListener(t, unlock, true));
+
   // Browsers only let audio start inside a user activation (on phones that is the finger
   // *lifting* — touchend / pointerup / click — not touch-down). Safe to call any time:
   // outside an activation the context just stays suspended until the next one.
@@ -37,19 +46,26 @@
       noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.5), ctx.sampleRate);
       const data = noiseBuf.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      ctx.addEventListener('statechange', () => { if (ctx.state !== 'running') armUnlock(); });
     }
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
     return ctx;
   }
   // True while the page is inside a user activation, i.e. a resume() just requested will succeed.
   const activationNow = () => Boolean(navigator.userActivation && navigator.userActivation.isActive);
-  // Play when running; while a resume is under way inside a gesture, schedule anyway —
-  // the sound starts as soon as the context wakes up (so the very first pop is not lost).
-  const ready = () => ctx !== null && level() > 0 &&
-    (ctx.state === 'running' || (ctx.state === 'suspended' && activationNow()));
+  // Play when running. While suspended (or iOS "interrupted"), only schedule inside a gesture and
+  // ask for a resume at the same time — the sound starts as soon as the context wakes up, so the
+  // very first pop is not lost, and nothing piles up to burst out later outside a gesture.
+  function ready() {
+    if (ctx === null || level() <= 0) return false;
+    if (ctx.state === 'running') return true;
+    if ((ctx.state === 'suspended' || ctx.state === 'interrupted') && activationNow()) {
+      ensure();
+      return true;
+    }
+    return false;
+  }
 
-  // Unlock on the first gesture anywhere on the page (iOS also needs a buffer played inside it)
-  const UNLOCK_EVENTS = ['pointerup', 'touchend', 'click', 'keydown', 'pointerdown'];
   function unlock() {
     if (!ensure()) return;
     try {
@@ -58,15 +74,13 @@
       src.connect(ctx.destination);
       src.start(0);
     } catch (_) { /* ignore */ }
-    if (ctx.state === 'running') {
-      UNLOCK_EVENTS.forEach((t) => document.removeEventListener(t, unlock, true));
-    }
+    if (ctx.state === 'running') disarmUnlock();
   }
-  UNLOCK_EVENTS.forEach((t) => document.addEventListener(t, unlock, { capture: true, passive: true }));
-  // Coming back to a page from the back/forward cache: wake the context again on the next gesture
-  window.addEventListener('pageshow', (e) => {
-    if (e.persisted) UNLOCK_EVENTS.forEach((t) => document.addEventListener(t, unlock, { capture: true, passive: true }));
-  });
+  armUnlock();
+  // Coming back from the back/forward cache or from another app/tab: wake the context again
+  // on the next gesture (the statechange event is not always delivered while hidden).
+  window.addEventListener('pageshow', (e) => { if (e.persisted) armUnlock(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) armUnlock(); });
 
   function envelope(g, t, peak, attack, decay) {
     g.gain.setValueAtTime(0.0001, t);
@@ -190,23 +204,24 @@
     // Links that leave the page: play the pop first, then navigate a moment later
     // (navigating straight away would cut the sound off).
     bindNavSounds(selector = 'a[href].back-btn, a[href].game-card, a[href].link-btn') {
+      // One flag for the whole page: a second link tapped during the delay must not start
+      // a second navigation.
+      let navigating = false;
       document.querySelectorAll(selector).forEach((a) => {
         a.addEventListener('click', (e) => {
           // keep normal browser behaviour for new-tab / modified clicks
           if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           if (a.target && a.target !== '_self') return;
           e.preventDefault();
-          if (a.dataset.navigating) return;
-          a.dataset.navigating = '1';
+          if (navigating) return;
+          navigating = true;
           ensure();
           api.pop();
           setTimeout(() => { window.location.href = a.href; }, 150);
         });
       });
       // allow clicking again after coming back via the browser's back button
-      window.addEventListener('pageshow', () => {
-        document.querySelectorAll('[data-navigating]').forEach((n) => { delete n.dataset.navigating; });
-      });
+      window.addEventListener('pageshow', () => { navigating = false; });
     },
   };
 
