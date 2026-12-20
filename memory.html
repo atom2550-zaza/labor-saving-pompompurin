@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เกมจับคู่ความจำ — สนามเด็กเล่นของ pompom</title>
+<link rel="icon" type="image/png" href="assets/pudding/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+  body { justify-content: flex-start; }
+  body.has-corner-ui { padding-top: 64px; }
+
+  .memory-page {
+    width: min(100%, 760px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .memory-page > header {
+    max-width: 680px;
+    margin-bottom: 14px;
+  }
+  .memory-page > header p { max-width: 610px; }
+
+  .hud {
+    width: min(100%, 720px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .stats {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .stat-pill {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 6px 14px;
+    background: var(--paper);
+    border: 3px solid var(--brown);
+    border-radius: 999px;
+    box-shadow: 0 4px 0 var(--caramel-dark);
+    font-size: clamp(0.88rem, 2.3vw, 1rem);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .stat-pill strong {
+    font-size: 1.3em;
+    line-height: 1;
+    color: var(--caramel-dark);
+  }
+  .restart-btn {
+    padding: 7px 18px;
+    background: var(--paper);
+    border-width: 3px;
+    box-shadow: 0 4px 0 var(--caramel-dark);
+    font-size: clamp(0.88rem, 2.3vw, 1rem);
+  }
+  .restart-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--caramel-dark); }
+
+  .difficulty {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+  .level-picker {
+    width: min(100%, 480px);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    padding: 4px;
+    background: #F6E4B4;
+    border: 3px solid var(--brown);
+    border-radius: 25px;
+    box-shadow: 0 5px 0 var(--caramel-dark);
+  }
+  .level-btn {
+    min-width: 0;
+    padding: 6px 4px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    border: 3px solid transparent;
+    border-radius: 19px;
+    background: transparent;
+    box-shadow: none;
+    font-size: clamp(0.93rem, 2.8vw, 1.08rem);
+    line-height: 1.14;
+    touch-action: manipulation;
+  }
+  .level-btn small { font-size: 0.72em; font-weight: 500; opacity: 0.78; }
+  .level-btn:hover { background: rgba(255, 255, 255, 0.38); }
+  .level-btn[aria-pressed="true"] {
+    background: var(--custard);
+    border-color: var(--brown);
+    box-shadow: 0 3px 0 var(--caramel-dark);
+  }
+  .level-btn[aria-pressed="true"]:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--caramel-dark);
+  }
+
+  .board-wrap {
+    width: min(100%, 720px);
+    padding: clamp(7px, 2vw, 14px);
+    background: var(--paper);
+    border: 4px solid var(--brown);
+    border-radius: clamp(20px, 3vw, 28px);
+    box-shadow: 0 8px 0 var(--caramel-dark);
+  }
+  .board {
+    --cols: 4;
+    display: grid;
+    align-items: start;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: clamp(5px, 1.3vw, 10px);
+  }
+  @media (min-width: 600px) {
+    .board { --cols: 8; }
+  }
+
+  .memory-card {
+    position: relative;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    aspect-ratio: 1 / 1;
+    padding: 0;
+    border: 0;
+    border-radius: clamp(9px, 1.8vw, 16px);
+    background: transparent;
+    box-shadow: none;
+    color: var(--brown);
+    line-height: 1;
+    perspective: 700px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .memory-card:focus-visible {
+    outline: 3px solid var(--brown);
+    outline-offset: 2px;
+  }
+  .memory-card[aria-disabled="true"] { cursor: default; }
+
+  .card-inner {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    transform-style: preserve-3d;
+    transition: transform 360ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+  .memory-card.is-up .card-inner,
+  .memory-card.is-matched .card-inner { transform: rotateY(180deg); }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: clamp(2px, 0.35vw, 3px) solid var(--brown);
+    border-radius: inherit;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+
+  .card-back {
+    background-color: #D99346;
+    background-image: radial-gradient(circle, rgba(255, 247, 214, 0.48) 1px, transparent 1.5px);
+    background-size: 12px 12px;
+    box-shadow: 0 3px 0 var(--caramel-dark);
+    transition: background-color 0.15s ease, box-shadow 0.08s ease, transform 0.08s ease;
+  }
+  .memory-card[aria-disabled="false"]:hover .card-back { background-color: #E3A14F; }
+  .memory-card[aria-disabled="false"]:active .card-back {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--caramel-dark);
+  }
+  .card-back-mark {
+    width: 46%;
+    aspect-ratio: 1 / 1;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--brown);
+    border-radius: 50%;
+    background: #FFF3CC;
+    box-shadow: 0 2px 0 rgba(92, 58, 30, 0.35);
+    color: var(--brown);
+    font-size: clamp(0.9rem, 2.8vw, 1.5rem);
+    font-weight: 700;
+  }
+
+  .card-front {
+    background: #FFF9E9;
+    transform: rotateY(180deg);
+  }
+  .card-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--ph-bg);
+    color: var(--ph-ink);
+  }
+  .card-placeholder-pattern-0 {
+    background-image: radial-gradient(circle, var(--ph-accent) 1.5px, transparent 2px);
+    background-size: clamp(10px, 1.6vw, 15px) clamp(10px, 1.6vw, 15px);
+  }
+  .card-placeholder-pattern-1 {
+    background-image: repeating-linear-gradient(135deg, transparent 0 8px, var(--ph-accent) 8px 10px);
+  }
+  .card-placeholder-pattern-2 {
+    background-image:
+      radial-gradient(circle at 15% 20%, var(--ph-accent) 0 18%, transparent 18.5%),
+      radial-gradient(circle at 85% 82%, var(--ph-accent) 0 23%, transparent 23.5%);
+  }
+  .card-placeholder-pattern-3 {
+    background-image:
+      repeating-linear-gradient(0deg, transparent 0 10px, var(--ph-accent) 10px 12px),
+      repeating-linear-gradient(90deg, transparent 0 10px, var(--ph-accent) 10px 12px);
+  }
+  .placeholder-number {
+    display: grid;
+    place-items: center;
+    min-width: clamp(28px, 42%, 42px);
+    padding: 0.16em 0.28em;
+    border: 2px solid var(--ph-ink);
+    border-radius: clamp(8px, 28%, 14px);
+    background: rgba(255, 253, 245, 0.9);
+    box-shadow: 0 2px 0 rgba(92, 58, 30, 0.22);
+    font-size: clamp(0.9rem, 2.6vw, 1.6rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+  }
+  .card-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 5%;
+    object-fit: contain;
+    background: #FFF9E9;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+  }
+  .card-art.is-loaded { opacity: 1; }
+  .card-front.has-art .card-placeholder { visibility: hidden; }
+
+  .memory-card.is-matched .card-front {
+    box-shadow: inset 0 0 0 3px var(--custard), 0 3px 0 var(--caramel-dark);
+  }
+  .memory-card.is-matched .card-front::after {
+    content: '✓';
+    position: absolute;
+    top: 5%;
+    right: 5%;
+    width: clamp(18px, 26%, 26px);
+    aspect-ratio: 1 / 1;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--brown);
+    border-radius: 50%;
+    background: #7CA45A;
+    color: #FFFFFF;
+    font-size: clamp(0.68rem, 1.8vw, 1rem);
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: 0 1px 0 var(--brown);
+  }
+  .board.is-locked .memory-card { cursor: default; }
+
+  .win-panel {
+    width: min(100%, 720px);
+    margin-top: 18px;
+    padding: 16px 20px 18px;
+    border: 4px solid var(--brown);
+    border-radius: 24px;
+    background: #FFF3CC;
+    box-shadow: 0 7px 0 var(--caramel-dark);
+    text-align: center;
+  }
+  .win-panel[hidden] { display: none; }
+  .win-panel h2 { margin: 0 0 2px; font-size: clamp(1.25rem, 3.5vw, 1.6rem); }
+  .win-panel p { margin: 0 0 11px; }
+  .again-btn {
+    padding: 10px 26px;
+    background: var(--custard);
+    box-shadow: 0 5px 0 var(--caramel-dark);
+  }
+  .again-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--caramel-dark); }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (max-width: 420px) {
+    .memory-page > header p { font-size: 0.92rem; }
+    .hud { justify-content: center; gap: 8px; }
+    .stats { width: 100%; justify-content: center; flex-wrap: nowrap; gap: 6px; }
+    .stat-pill { padding: 5px 10px; gap: 4px; font-size: 0.82rem; }
+    .restart-btn { padding: 6px 18px; font-size: 0.86rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card-inner,
+    .card-back,
+    .card-art { transition: none; }
+    .memory-card[aria-disabled="false"]:active .card-back { transform: none; }
+    .restart-btn:active,
+    .again-btn:active,
+    .level-btn[aria-pressed="true"]:active { transform: none; }
+  }
+</style>
+</head>
+<body class="has-corner-ui">
+  <a class="back-btn" href="index.html" aria-label="กลับหน้าหลัก">← หน้าหลัก</a>
+  <div class="sound-ctrl" id="soundCtrl" role="group" aria-label="เสียง">
+    <button id="muteBtn" class="icon-btn" type="button" aria-label="ปิดเสียง" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M3.5 9h4l5-4v14l-5-4h-4z" fill="currentColor"/>
+        <g class="waves" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/>
+          <path d="M18 7a7 7 0 0 1 0 10"/>
+        </g>
+        <g class="mute-x" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>
+        </g>
+      </svg>
+    </button>
+    <input id="volSlider" type="range" min="0" max="100" step="1" value="60" aria-label="ระดับเสียง">
+  </div>
+
+  <main class="memory-page">
+    <header>
+      <h1>เกมจับคู่ความจำ<span class="nowrap">ของ pompom~ <img class="title-pudding" src="assets/pudding/pudding.png" alt=""></span></h1>
+      <p>เปิดการ์ดทีละ 2 ใบ หาภาพที่เหมือนกันให้ครบ ยิ่งด่านยากยิ่งมีคู่เยอะขึ้น และอาจมีภาพเดียวกันหลายคู่!</p>
+    </header>
+
+    <div class="hud" aria-label="สถานะรอบนี้">
+      <div class="stats">
+        <div class="stat-pill"><span>จับคู่แล้ว</span> <strong id="matchedCount">0</strong> <span>/ <span id="totalPairs">12</span> คู่</span></div>
+        <div class="stat-pill"><span>ลองแล้ว</span> <strong id="moveCount">0</strong> <span>ครั้ง</span></div>
+      </div>
+      <button class="restart-btn" id="restartBtn" type="button">เริ่มใหม่</button>
+    </div>
+
+    <div class="difficulty">
+      <h2 class="sr-only" id="difficultyLabel">ระดับความยาก</h2>
+      <div class="level-picker" role="group" aria-labelledby="difficultyLabel">
+        <button class="level-btn" type="button" data-level="easy" aria-pressed="true">
+          <span>ง่าย</span><small>12 คู่</small>
+        </button>
+        <button class="level-btn" type="button" data-level="medium" aria-pressed="false">
+          <span>กลาง</span><small>24 คู่</small>
+        </button>
+        <button class="level-btn" type="button" data-level="hard" aria-pressed="false">
+          <span>ยาก</span><small>32 คู่</small>
+        </button>
+      </div>
+    </div>
+
+    <section class="board-wrap" aria-label="กระดานการ์ด">
+      <div class="board" id="board" role="group" aria-label="การ์ดที่ต้องจับคู่"></div>
+    </section>
+
+    <section class="win-panel" id="winPanel" aria-labelledby="winTitle" hidden>
+      <h2 id="winTitle">จับคู่ครบแล้ว!</h2>
+      <p id="winMessage"></p>
+      <button class="again-btn" id="againBtn" type="button">เล่นอีกรอบ</button>
+    </section>
+
+    <p class="sr-only" id="liveStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+  </main>
+
+<script src="sound.js"></script>
+<script src="memory-cards.js"></script>
+<script src="memory-game.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    const Sound = window.PompomSound;
+    const Game = window.MemoryGame;
+    const cards = window.MemoryCards.cards;
+    const MISMATCH_DELAY_MS = 850;
+
+    const board = document.getElementById('board');
+    const matchedCount = document.getElementById('matchedCount');
+    const totalPairs = document.getElementById('totalPairs');
+    const moveCount = document.getElementById('moveCount');
+    const winPanel = document.getElementById('winPanel');
+    const winMessage = document.getElementById('winMessage');
+    const liveStatus = document.getElementById('liveStatus');
+    const restartBtn = document.getElementById('restartBtn');
+    const againBtn = document.getElementById('againBtn');
+    const levelButtons = Array.from(document.querySelectorAll('.level-btn'));
+
+    const faceById = new Map(cards.map((card, index) => [card.id, { card, index }]));
+
+    let currentLevel = 'easy';
+    let game = null;
+    let round = 0;
+    let mismatchTimer = null;
+
+    function cancelMismatchTimer() {
+      if (mismatchTimer !== null) {
+        clearTimeout(mismatchTimer);
+        mismatchTimer = null;
+      }
+    }
+
+    function announce(message) {
+      liveStatus.textContent = message;
+    }
+
+    function faceName(faceId) {
+      const entry = faceById.get(faceId);
+      return entry ? entry.card.name : 'รูปการ์ด';
+    }
+
+    function describeCard(card, index) {
+      if (card.state === 'down') return `การ์ดคว่ำ ตำแหน่งที่ ${index + 1}`;
+      const name = faceName(card.faceId);
+      if (card.state === 'matched') return `${name} จับคู่แล้ว`;
+      return `${name} หงายอยู่`;
+    }
+
+    function createPlaceholder(card, index) {
+      const placeholder = document.createElement('span');
+      placeholder.className = `card-placeholder card-placeholder-pattern-${card.placeholder.pattern}`;
+      placeholder.style.setProperty('--ph-bg', card.placeholder.palette.background);
+      placeholder.style.setProperty('--ph-ink', card.placeholder.palette.ink);
+      placeholder.style.setProperty('--ph-accent', card.placeholder.palette.accent);
+
+      const number = document.createElement('span');
+      number.className = 'placeholder-number';
+      number.textContent = String(index + 1).padStart(2, '0');
+      placeholder.append(number);
+      return placeholder;
+    }
+
+    function createCardElement(card, index) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'memory-card';
+      button.dataset.index = String(index);
+
+      const inner = document.createElement('span');
+      inner.className = 'card-inner';
+
+      const back = document.createElement('span');
+      back.className = 'card-face card-back';
+      back.setAttribute('aria-hidden', 'true');
+      const backMark = document.createElement('span');
+      backMark.className = 'card-back-mark';
+      backMark.setAttribute('aria-hidden', 'true');
+      backMark.textContent = '?';
+      back.append(backMark);
+
+      const front = document.createElement('span');
+      front.className = 'card-face card-front';
+      front.setAttribute('aria-hidden', 'true');
+
+      const face = faceById.get(card.faceId);
+      front.append(createPlaceholder(face.card, face.index));
+
+      const imagePath = face.card.image.trim();
+      if (imagePath) {
+        const image = document.createElement('img');
+        image.className = 'card-art';
+        image.alt = '';
+        image.decoding = 'async';
+        image.addEventListener('load', () => {
+          image.classList.add('is-loaded');
+          front.classList.add('has-art');
+        }, { once: true });
+        image.addEventListener('error', () => {
+          image.remove();
+          front.classList.remove('has-art');
+        }, { once: true });
+        image.src = imagePath;
+        front.append(image);
+      }
+
+      inner.append(back, front);
+      button.append(inner);
+      return button;
+    }
+
+    function rebuildBoard() {
+      const fragment = document.createDocumentFragment();
+      game.state.cards.forEach((card, index) => {
+        fragment.append(createCardElement(card, index));
+      });
+      board.replaceChildren(fragment);
+      syncBoard();
+    }
+
+    function syncBoard() {
+      const state = game.state;
+      const buttons = board.querySelectorAll('.memory-card');
+      buttons.forEach((button, index) => {
+        const card = state.cards[index];
+        const unavailable = state.locked || state.won || card.state !== 'down';
+        button.classList.toggle('is-up', card.state === 'up');
+        button.classList.toggle('is-matched', card.state === 'matched');
+        button.setAttribute('aria-label', describeCard(card, index));
+        button.setAttribute('aria-disabled', String(unavailable));
+        button.tabIndex = unavailable ? -1 : 0;
+      });
+      board.classList.toggle('is-locked', state.locked || state.won);
+    }
+
+    function syncStats() {
+      matchedCount.textContent = String(game.state.matchedPairs);
+      totalPairs.textContent = String(game.state.totalPairs);
+      moveCount.textContent = String(game.state.moves);
+    }
+
+    function syncLevelButtons() {
+      levelButtons.forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.level === currentLevel));
+      });
+    }
+
+    function startRound(level, options = {}) {
+      cancelMismatchTimer();
+      round += 1;
+      currentLevel = level;
+      game = Game.createGame(level, cards);
+      winPanel.hidden = true;
+      syncLevelButtons();
+      rebuildBoard();
+      syncStats();
+
+      if (options.focusBoard) {
+        const firstCard = board.querySelector('.memory-card');
+        if (firstCard) firstCard.focus();
+      }
+    }
+
+    function completeRound() {
+      const state = game.state;
+      winMessage.textContent = `จับคู่ครบ ${state.totalPairs} คู่ ใน ${state.moves} ครั้ง`;
+      winPanel.hidden = false;
+      announce(`ยินดีด้วย! จับคู่ครบ ${state.totalPairs} คู่ ใน ${state.moves} ครั้ง`);
+      winPanel.scrollIntoView({ block: 'nearest' });
+      Sound.chime();
+    }
+
+    function handleFlip(index) {
+      const beforeRound = round;
+      const result = game.flip(index);
+      if (!result.ok) return;
+
+      syncBoard();
+      syncStats();
+      Sound.pop();
+
+      if (result.event === 'mismatch') {
+        announce('การ์ดสองใบนี้ไม่ตรงกัน รอสักครู่แล้วลองใหม่');
+        mismatchTimer = setTimeout(() => {
+          mismatchTimer = null;
+          if (beforeRound !== round) return;
+          game.resolveMismatch();
+          syncBoard();
+          syncStats();
+        }, MISMATCH_DELAY_MS);
+        return;
+      }
+
+      if (result.event === 'match') {
+        if (result.won) {
+          completeRound();
+        } else {
+          announce(`จับคู่ ${faceName(result.faceId)} ได้แล้ว`);
+        }
+      }
+    }
+
+    board.addEventListener('click', (event) => {
+      const button = event.target.closest('.memory-card');
+      if (!button || button.parentElement !== board) return;
+      handleFlip(Number(button.dataset.index));
+    });
+
+    levelButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const level = button.dataset.level;
+        if (level === currentLevel) return;
+        Sound.pop();
+        startRound(level);
+        announce(`เริ่มเกมระดับ${Game.DIFFICULTIES[level].label} ${Game.DIFFICULTIES[level].pairs} คู่`);
+      });
+    });
+
+    restartBtn.addEventListener('click', () => {
+      Sound.pop();
+      const level = currentLevel;
+      startRound(level);
+      announce(`เริ่มรอบใหม่ระดับ${Game.DIFFICULTIES[level].label}`);
+    });
+
+    againBtn.addEventListener('click', () => {
+      Sound.pop();
+      const level = currentLevel;
+      startRound(level, { focusBoard: true });
+      announce(`เริ่มรอบใหม่ระดับ${Game.DIFFICULTIES[level].label}`);
+    });
+
+    Sound.bindControl();
+    Sound.bindNavSounds();
+
+    startRound(currentLevel);
+    announce('เกมจับคู่ความจำระดับง่าย 12 คู่');
+  })();
+</script>
+</body>
+</html>

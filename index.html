@@ -72,12 +72,6 @@
   }
   .game-card:hover { transform: translateY(-3px); box-shadow: 0 11px 0 var(--caramel-dark); }
   .game-card:active { transform: translateY(5px); box-shadow: 0 3px 0 var(--caramel-dark); }
-  .game-card.seesaw-card {
-    grid-column: 1 / -1;
-    width: 100%;
-    max-width: 372px;
-    justify-self: center;
-  }
   .game-art {
     height: 120px;
     width: 100%;
@@ -94,6 +88,7 @@
   .game-art .art-pudding { height: 54px; }
   .game-art .art-gear { height: 70px; align-self: center; }
   .game-art .art-seesaw { height: 108px; width: auto; align-self: center; }
+  .game-art .art-memory { width: min(245px, 100%); height: auto; align-self: center; }
   .game-card h2 { margin: 8px 0 0; font-size: 1.3rem; }
   .game-card p { margin: 0; opacity: 0.8; font-size: 0.95rem; }
   .play-btn {
@@ -158,7 +153,7 @@
         <p>เลือกเฟืองหมุนล้อ พา pompom วิ่งไปให้ถึงพุดดิ้ง แต่อย่าให้ล้อเร็วเกินนะ!</p>
         <span class="play-btn">เล่นเลย →</span>
       </a>
-      <a class="game-card seesaw-card" href="seesaw.html">
+      <a class="game-card" href="seesaw.html">
         <div class="game-art" aria-hidden="true">
           <svg class="art-seesaw" viewBox="0 0 260 112" width="245" height="112">
             <ellipse cx="130" cy="106" rx="102" ry="5" fill="#5C3A1E" opacity="0.12"/>
@@ -177,6 +172,36 @@
         </div>
         <h2>กระโดดสูงด้วยไม้กระดก</h2>
         <p>ลาก pompom กับพุดดิ้งวางตรงไหนก็ได้ เลือกพุดดิ้ง 3 ขนาด แล้วปล่อยให้ไม้กระดกดีดขึ้นไปสูงสุด!</p>
+        <span class="play-btn">เล่นเลย →</span>
+      </a>
+      <a class="game-card" href="memory.html">
+        <div class="game-art" aria-hidden="true">
+          <svg class="art-memory" viewBox="0 0 260 112" width="245" height="112">
+            <ellipse cx="130" cy="103" rx="98" ry="5" fill="#5C3A1E" opacity="0.12"/>
+            <g transform="rotate(-10 60 55)">
+              <rect x="29" y="24" width="62" height="62" rx="12" fill="#D99346" stroke="#5C3A1E" stroke-width="3"/>
+              <rect x="36" y="31" width="48" height="48" rx="8" fill="none" stroke="#FFE7A3" stroke-width="2" stroke-dasharray="4 4"/>
+              <text x="60" y="65" text-anchor="middle" font-size="29" font-weight="700" fill="#FFF3CC">?</text>
+            </g>
+            <g transform="rotate(4 106 52)">
+              <rect x="74" y="20" width="64" height="64" rx="13" fill="#FFF9E9" stroke="#5C3A1E" stroke-width="3"/>
+              <path d="M106 62 C96 55 88 48 88 39 C88 32 93 28 99 28 C103 28 106 31 106 34 C106 31 109 28 113 28 C119 28 124 32 124 39 C124 48 116 55 106 62 Z" fill="#F59AB0" stroke="#5C3A1E" stroke-width="2.5" stroke-linejoin="round"/>
+            </g>
+            <g transform="rotate(6 152 51)">
+              <rect x="120" y="19" width="64" height="64" rx="13" fill="#FFF9E9" stroke="#5C3A1E" stroke-width="3"/>
+              <path d="M152 61 C142 54 134 47 134 38 C134 31 139 27 145 27 C149 27 152 30 152 33 C152 30 155 27 159 27 C165 27 170 31 170 38 C170 47 162 54 152 61 Z" fill="#F59AB0" stroke="#5C3A1E" stroke-width="2.5" stroke-linejoin="round"/>
+            </g>
+            <g transform="rotate(12 201 53)">
+              <rect x="170" y="22" width="62" height="62" rx="12" fill="#D99346" stroke="#5C3A1E" stroke-width="3"/>
+              <rect x="177" y="29" width="48" height="48" rx="8" fill="none" stroke="#FFE7A3" stroke-width="2" stroke-dasharray="4 4"/>
+              <text x="201" y="63" text-anchor="middle" font-size="29" font-weight="700" fill="#FFF3CC">?</text>
+            </g>
+            <path d="M25 38l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z" fill="#FFC444" stroke="#5C3A1E" stroke-width="1.8"/>
+            <path d="M239 32l2 4 4.3.6-3.1 3 .7 4.3-3.9-2-3.9 2 .7-4.3-3.1-3 4.3-.6z" fill="#FFC444" stroke="#5C3A1E" stroke-width="1.6" opacity="0.8"/>
+          </svg>
+        </div>
+        <h2>เกมจับคู่ความจำ</h2>
+        <p>เปิดการ์ดสี่เหลี่ยมจัตุรัสหาคู่ที่เหมือนกันให้ครบ เลือกได้ 3 ระดับ ตั้งแต่ 12 ถึง 32 คู่!</p>
         <span class="play-btn">เล่นเลย →</span>
       </a>
     </nav>
