@@ -286,6 +286,7 @@
     box-shadow: 0 1px 0 var(--brown);
   }
   .board.is-locked .memory-card { cursor: default; }
+  .memory-card[aria-busy="true"] { cursor: progress; }
 
   .win-panel {
     width: min(100%, 720px);
@@ -426,6 +427,7 @@
     let game = null;
     let round = 0;
     let mismatchTimer = null;
+    const waitingForArt = new WeakSet();
 
     function cancelMismatchTimer() {
       if (mismatchTimer !== null) {
@@ -494,17 +496,39 @@
         const image = document.createElement('img');
         image.className = 'card-art';
         image.alt = '';
-        image.decoding = 'async';
-        image.addEventListener('load', () => {
-          image.classList.add('is-loaded');
-          front.classList.add('has-art');
-        }, { once: true });
-        image.addEventListener('error', () => {
-          image.remove();
-          front.classList.remove('has-art');
-        }, { once: true });
-        image.src = imagePath;
-        front.append(image);
+        image.decoding = 'sync';
+        // Wait for the bitmap to be decoded, not just downloaded. On iOS an
+        // async decode can finish after the flip has already revealed the
+        // placeholder, so the art seems to "load late".
+        button.artReady = new Promise((resolve) => {
+          let settled = false;
+          function finish(ok) {
+            if (settled) return;
+            settled = true;
+            if (ok) {
+              image.classList.add('is-loaded');
+              front.classList.add('has-art');
+            } else {
+              image.remove();
+              front.classList.remove('has-art');
+            }
+            resolve();
+          }
+          image.addEventListener('load', () => {
+            if (typeof image.decode !== 'function') {
+              finish(true);
+              return;
+            }
+            const decodeTimer = setTimeout(() => finish(true), 1500);
+            image.decode().then(
+              () => { clearTimeout(decodeTimer); finish(true); },
+              () => { clearTimeout(decodeTimer); finish(image.naturalWidth > 0); },
+            );
+          }, { once: true });
+          image.addEventListener('error', () => finish(false), { once: true });
+          image.src = imagePath;
+          front.append(image);
+        });
       }
 
       inner.append(back, front);
@@ -575,32 +599,53 @@
 
     function handleFlip(index) {
       const beforeRound = round;
-      const result = game.flip(index);
-      if (!result.ok) return;
+      const button = board.querySelector(`.memory-card[data-index="${index}"]`);
+      const artReady = button && button.artReady;
 
-      syncBoard();
-      syncStats();
-      Sound.pop();
+      function flipNow() {
+        if (beforeRound !== round) return;
+        const result = game.flip(index);
+        if (!result.ok) return;
 
-      if (result.event === 'mismatch') {
-        announce('การ์ดสองใบนี้ไม่ตรงกัน รอสักครู่แล้วลองใหม่');
-        mismatchTimer = setTimeout(() => {
-          mismatchTimer = null;
-          if (beforeRound !== round) return;
-          game.resolveMismatch();
-          syncBoard();
-          syncStats();
-        }, MISMATCH_DELAY_MS);
-        return;
-      }
+        syncBoard();
+        syncStats();
+        Sound.pop();
 
-      if (result.event === 'match') {
-        if (result.won) {
-          completeRound();
-        } else {
-          announce(`จับคู่ ${faceName(result.faceId)} ได้แล้ว`);
+        if (result.event === 'mismatch') {
+          announce('การ์ดสองใบนี้ไม่ตรงกัน รอสักครู่แล้วลองใหม่');
+          mismatchTimer = setTimeout(() => {
+            mismatchTimer = null;
+            if (beforeRound !== round) return;
+            game.resolveMismatch();
+            syncBoard();
+            syncStats();
+          }, MISMATCH_DELAY_MS);
+          return;
+        }
+
+        if (result.event === 'match') {
+          if (result.won) {
+            completeRound();
+          } else {
+            announce(`จับคู่ ${faceName(result.faceId)} ได้แล้ว`);
+          }
         }
       }
+
+      // If the artwork is still loading, keep the card face-down for a moment
+      // instead of flipping it onto the dotted placeholder.
+      if (!artReady) {
+        flipNow();
+        return;
+      }
+      if (waitingForArt.has(button)) return;
+      waitingForArt.add(button);
+      button.setAttribute('aria-busy', 'true');
+      artReady.then(() => {
+        waitingForArt.delete(button);
+        button.removeAttribute('aria-busy');
+        flipNow();
+      });
     }
 
     board.addEventListener('click', (event) => {
